@@ -103,8 +103,21 @@ html table th {
   text-transform: uppercase;
 }
 
+html table tfoot tr {
+  border-top: .2mm solid var(--lighter-fg-color);
+}
+
+html table tfoot td {
+  padding-top: 3mm;
+  color: var(--lighter-fg-color);
+  font-size: 10pt;
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
 html table td {
-  padding-top: 7mm;
+  padding-bottom: 3mm;
+  padding-top: 3mm;
 }
 
 html table td:last-of-type {

@@ -55,6 +55,14 @@
         </tr>
         {% endfor %}
       </tbody>
+      <tfoot>
+        <tr>
+          <td>Totaalbedrag</td>
+          <td></td>
+          <td></td>
+          <td>€ {{ grand_total|floatformat:2 }}</td>
+        </tr>
+      </tfoot>
     </table>
 
     <footer>
