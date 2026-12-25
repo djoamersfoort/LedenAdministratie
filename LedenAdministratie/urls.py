@@ -15,15 +15,55 @@ Including another URLconf
 """
 
 from django.contrib import admin
+from django.contrib.auth import views as auth_views
 from django.urls import path, include
+from oauth2_provider import urls as oauth2_urls
+from two_factor.admin import AdminSiteOTPRequired
 from two_factor.urls import urlpatterns as tf_urls
 from two_factor.views import LoginView
 
 from LedenAdministratie import views, api
 
+admin.site.__class__ = AdminSiteOTPRequired
+
+oauth2_patterns = (
+    oauth2_urls.metadata_urlpatterns
+    + oauth2_urls.base_urlpatterns
+    + oauth2_urls.oidc_urlpatterns
+)
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("accounts/", include("django.contrib.auth.urls")),
+    path(
+        "accounts/password_reset/",
+        auth_views.PasswordResetView.as_view(),
+        name="password_reset",
+    ),
+    path(
+        "accounts/password_reset/done/",
+        auth_views.PasswordResetDoneView.as_view(),
+        name="password_reset_done",
+    ),
+    path(
+        "accounts/reset/<uidb64>/<token>/",
+        auth_views.PasswordResetConfirmView.as_view(),
+        name="password_reset_confirm",
+    ),
+    path(
+        "accounts/reset/done/",
+        auth_views.PasswordResetCompleteView.as_view(),
+        name="password_reset_complete",
+    ),
+    path(
+        "accounts/password_change/",
+        auth_views.PasswordChangeView.as_view(),
+        name="password_change",
+    ),
+    path(
+        "accounts/password_change/done/",
+        auth_views.PasswordChangeDoneView.as_view(),
+        name="password_change_done",
+    ),
+    path("accounts/logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("tinymce/", include("tinymce.urls")),
     path("members/<filter_slug>/", views.MemberListView.as_view(), name="members"),
     path("members/", views.MemberListView.as_view(), name="members"),
@@ -111,7 +151,7 @@ urlpatterns = [
     ),
     path("api/v1/smoelenboek/<int:pk>/", api.ApiV1SmoelenboekUser.as_view()),
     path("api/v1/member/details", api.ApiV1UserDetails.as_view()),
-    path("o/", include("oauth2_provider.urls", namespace="oauth2_provider")),
+    path("o/", include((oauth2_patterns, "oauth2_provider"))),
     path("logged_in/", views.LoggedInView.as_view(), name="logged_in"),
     path("profile/", views.Profile.as_view(), name="profile"),
     path("", include(tf_urls)),
