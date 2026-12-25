@@ -12,7 +12,6 @@ class Server(BaseServer):
             default_grant_type="authorization_code",
             grant_types={
                 "authorization_code": self.token_grant_choice,
-                "password": self.password_grant,
                 "client_credentials": self.credentials_grant,
                 "refresh_token": self.refresh_grant,
             },
