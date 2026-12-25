@@ -1,5 +1,6 @@
 import csv
 from datetime import date
+from io import BytesIO
 
 import filetype
 import requests
@@ -8,7 +9,13 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.mail import EmailMessage
 from django.db.models import Q, F
 from django.forms import formset_factory
-from django.http import HttpResponse, HttpResponseRedirect, HttpResponseForbidden
+from django.http import (
+    FileResponse,
+    HttpResponse,
+    HttpResponseRedirect,
+    HttpResponseForbidden,
+    Http404,
+)
 from django.template.loader import render_to_string
 from django.urls import reverse_lazy, reverse
 from django.utils import timezone
@@ -205,12 +212,15 @@ class MemberDownloadNoteAttachmentView(OTPRequiredMixin, PermissionRequiredMixin
 
     def get(self, request, *args, **kwargs):
         note = Note.objects.get(pk=kwargs["pk"])
-        mime_type = filetype.guess_mime(note.attachment)
-        response = HttpResponse(note.attachment, content_type=mime_type)
-        response["Content-Disposition"] = (
-            f'attachment; filename="{note.attachment.name}"'
+        if note.attachment is None:
+            raise Http404
+        mime_type = filetype.guess_mime(note.attachment) or "application/octet-stream"
+        return FileResponse(
+            BytesIO(note.attachment),
+            as_attachment=True,
+            filename=note.attachment_name or "attachment",
+            content_type=mime_type,
         )
-        return response
 
 
 class TodoListView(OTPRequiredMixin, PermissionRequiredMixin, ListView):

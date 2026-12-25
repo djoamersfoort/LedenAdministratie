@@ -22,9 +22,15 @@ RUN apk update && \
 
 WORKDIR /srv
 RUN mkdir public logs venv
+RUN addgroup -S app && \
+    adduser -S -G app app && \
+    mkdir -p /home/app/.cache /var/lib/ledenadministratie/media /var/lib/nginx/logs /tmp/nginx/client_temp /tmp/nginx/proxy_temp /tmp/nginx/fastcgi_temp /tmp/nginx/uwsgi_temp /tmp/nginx/scgi_temp /var/cache/fontconfig && \
+    chown -R app:app /home/app /srv/public /srv/logs /var/lib/ledenadministratie /var/lib/nginx/logs /tmp/nginx /var/cache/fontconfig
+
+ENV HOME=/home/app
 
 # Port to expose
-EXPOSE 80
+EXPOSE 8080
 
 # Copy venv from build image
 COPY --from=build /srv/venv /srv/venv
@@ -38,4 +44,5 @@ COPY manage.py /srv
 # Copy entrypoint script into the image
 COPY deploy/docker-entrypoint.sh /
 COPY deploy/jobs.sh /
+USER app
 ENTRYPOINT ["/docker-entrypoint.sh"]

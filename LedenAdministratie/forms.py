@@ -5,6 +5,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
 from django.utils import timezone
+from django.utils.text import get_valid_filename
 from tinymce.widgets import TinyMCE
 
 from LedenAdministratie.models import Member, MemberType, Note, Invoice, Stripcard
@@ -53,9 +54,20 @@ class ExportForm(forms.Form):
 
 
 class LidNoteForm(forms.ModelForm):
+    attachment = forms.FileField(required=False)
+
     class Meta:
         model = Note
         fields = ["text", "done", "attachment"]
+
+    def save(self, commit=True):
+        uploaded_attachment = self.cleaned_data.get("attachment")
+        if isinstance(uploaded_attachment, UploadedFile):
+            self.instance.attachment = uploaded_attachment.read()
+            self.instance.attachment_name = (
+                get_valid_filename(uploaded_attachment.name)[:255] or "attachment"
+            )
+        return super().save(commit)
 
 
 class InvoiceCreateForm(forms.Form):

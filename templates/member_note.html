@@ -24,9 +24,9 @@
                     <div>
                         <h5 class="card-title">Bijlage</h5>
                         <div>
-                            {% if object %}
+                            {% if object and object.attachment %}
                                 Attachment downloaden:
-                              <a href="{% url 'download_note_attachment' object.pk %}">{{ object.attachment.name }}</a>
+                              <a href="{% url 'download_note_attachment' object.pk %}">{{ object.attachment_name }}</a>
                             {% endif %}
                         </div>
                         <div class="custom-file" id="customFile" lang="nl">

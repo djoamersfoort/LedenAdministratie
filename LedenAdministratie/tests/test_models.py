@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from PIL import Image
 from django.contrib.auth import get_user_model
+from django.db import models
 from django.test import TestCase, override_settings
 
 from LedenAdministratie.models import (
@@ -237,6 +238,10 @@ class InvoiceModelTests(TestCase):
 
 @override_settings(PASSWORD_HASHERS=FAST_HASHERS)
 class NoteAndSettingAndStripcardModelTests(TestCase):
+    def test_note_attachment_is_stored_as_binary_data(self):
+        attachment_field = Note._meta.get_field("attachment")
+        self.assertIsInstance(attachment_field, models.BinaryField)
+
     def test_note_creation(self):
         member = Member.objects.create(
             first_name="Note",

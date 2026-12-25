@@ -1,4 +1,5 @@
 import io
+import tempfile
 from datetime import date
 from decimal import Decimal
 from PIL import Image
@@ -14,7 +15,7 @@ from LedenAdministratie.forms import (
     SettingsForm,
     StripcardForm,
 )
-from LedenAdministratie.models import Invoice, Member, MemberType
+from LedenAdministratie.models import Invoice, Member, MemberType, Note
 
 FAST_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
@@ -119,6 +120,35 @@ class FormsTests(TestCase):
     def test_lid_note_form(self):
         form = LidNoteForm(data={"text": "Note text", "done": True})
         self.assertTrue(form.is_valid())
+
+    def test_lid_note_form_stores_attachment_bytes_in_database(self):
+        content = b"note attachment upload works"
+        upload = SimpleUploadedFile("argparse.py", content, content_type="text/plain")
+
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                form = LidNoteForm(
+                    data={"text": "Note with attachment", "done": False},
+                    files={"attachment": upload},
+                    instance=Note(member=self.member, username="mentor"),
+                )
+                self.assertTrue(form.is_valid(), form.errors)
+                note = form.save()
+                note.refresh_from_db()
+
+                self.assertEqual(note.attachment, content)
+                self.assertEqual(note.attachment_name, "argparse.py")
+
+                edit_form = LidNoteForm(
+                    data={"text": "Updated note", "done": False},
+                    instance=note,
+                )
+                self.assertTrue(edit_form.is_valid(), edit_form.errors)
+                note = edit_form.save()
+                note.refresh_from_db()
+
+                self.assertEqual(note.attachment, content)
+                self.assertEqual(note.attachment_name, "argparse.py")
 
     def test_settings_form(self):
         data = {
