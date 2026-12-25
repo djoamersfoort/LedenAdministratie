@@ -168,6 +168,9 @@ STATIC_ROOT = '/srv/public'
 STATICFILES_DIRS = (
     os.path.join(BASE_DIR, "static"),
 )
+MEDIA_ROOT = os.environ.get(
+    'MEDIA_ROOT', '/var/lib/ledenadministratie/media'
+)
 
 # Session and cookie settings
 SESSION_COOKIE_SECURE = True

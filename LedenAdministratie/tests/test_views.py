@@ -14,6 +14,7 @@ from LedenAdministratie.views import (
     InvoicePayFullView,
     LoggedInView,
     MemberDeleteNoteView,
+    MemberDownloadNoteAttachmentView,
     Profile,
     StripcardDeleteView,
 )
@@ -109,6 +110,27 @@ class ViewTests(TestCase):
         response = MemberDeleteNoteView.as_view()(request, pk=note.pk)
         self.assertEqual(response.status_code, 405)
         self.assertTrue(Note.objects.filter(pk=note.pk).exists())
+
+    def test_note_attachment_download_returns_database_bytes(self):
+        content = b"note attachment download works"
+        note = Note.objects.create(
+            member=self.member,
+            username="admin",
+            attachment=content,
+            attachment_name="note.txt",
+        )
+        perm = Permission.objects.get(codename="view_note")
+        self.member.user.user_permissions.add(perm)
+
+        request = self.factory.get(f"/member/download_note_attachment/{note.pk}")
+        request.user = self.member.user
+        request.user.is_verified = lambda: True
+
+        response = MemberDownloadNoteAttachmentView.as_view()(request, pk=note.pk)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(b"".join(response.streaming_content), content)
+        self.assertIn('filename="note.txt"', response["Content-Disposition"])
 
     def test_member_delete_note_view_post_success(self):
         note = Note.objects.create(

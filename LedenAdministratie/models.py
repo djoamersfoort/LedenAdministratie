@@ -202,7 +202,8 @@ class Note(models.Model):
     username = models.CharField(max_length=255, null=False, default="")
     done = models.BooleanField(verbose_name="Afgerond", null=False, default=False)
     text = models.TextField(max_length=65535, null=False, default="")
-    attachment = models.FileField(blank=True, null=True)
+    attachment = models.BinaryField(blank=True, null=True, editable=True)
+    attachment_name = models.CharField(max_length=255, blank=True, default="")
 
 
 class Invoice(models.Model):
