@@ -1,5 +1,7 @@
 from oauth2_provider.oauth2_validators import OAuth2Validator
 
+from LedenAdministratie.authentication import is_user_active
+
 
 # pylint: disable=abstract-method
 class DJOOAuth2Validator(OAuth2Validator):
@@ -48,10 +50,18 @@ class DJOOAuth2Validator(OAuth2Validator):
         ):
             # User doesn't exist or is not active
             return False
-        # User exists and is active, now check the end date of the linked Member
-        if request.user.member.is_active():
-            return True
-        # User end date has passed -> disable
-        request.user.is_active = False
-        request.user.save()
-        return False
+        return is_user_active(request.user)
+
+    def validate_bearer_token(self, token, scopes, request) -> bool:
+        if not super().validate_bearer_token(token, scopes, request):
+            return False
+        return request.user is None or is_user_active(request.user)
+
+    def validate_refresh_token(
+        self, refresh_token, client, request, *args, **kwargs
+    ) -> bool:
+        if not super().validate_refresh_token(
+            refresh_token, client, request, *args, **kwargs
+        ):
+            return False
+        return request.user is None or is_user_active(request.user)
