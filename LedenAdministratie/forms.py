@@ -13,7 +13,7 @@ from LedenAdministratie.invoice import INVOICE_TYPES
 
 
 class MemberForm(forms.ModelForm):
-    foto = forms.FileField(required=False)
+    foto = forms.ImageField(required=False)
     gebdat = forms.DateField(
         widget=forms.DateInput(format="%d-%m-%Y"),
         input_formats=settings.DATETIME_INPUT_FORMATS,

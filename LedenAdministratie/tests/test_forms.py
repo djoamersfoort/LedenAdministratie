@@ -90,6 +90,33 @@ class FormsTests(TestCase):
         saved_member = form.save()
         self.assertEqual(saved_member.foto, image_bytes)
 
+    def test_member_form_rejects_non_image_foto_upload(self):
+        data = {
+            "first_name": "Photo",
+            "last_name": "Member",
+            "gebdat": "15-05-2005",
+            "geslacht": "m",
+            "types": [self.type_member.pk],
+            "email_address": "photomember@example.com",
+            "straat": "Straat 3",
+            "postcode": "1234 AB",
+            "woonplaats": "Amersfoort",
+            "telnr_ouders": "0612345678",
+            "email_ouders": "parents@example.com",
+            "aanmeld_datum": "01-01-2021",
+            "days": 1,
+            "media_toestemming": 1,
+        }
+        uploaded = SimpleUploadedFile(
+            "not-an-image.jpg",
+            b"<script>alert('xss')</script>",
+            content_type="image/jpeg",
+        )
+        form = MemberForm(data=data, files={"foto": uploaded})
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("foto", form.errors)
+
     def test_invoice_search_form_valid(self):
         invoice = Invoice.objects.create(
             member=self.member,
