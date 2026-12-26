@@ -77,7 +77,7 @@ TEMPLATES = [
 ]
 
 AUTHENTICATION_BACKENDS = (
-    'django.contrib.auth.backends.ModelBackend',
+    'LedenAdministratie.authentication.MemberModelBackend',
 )
 
 OAUTH2_PROVIDER = {

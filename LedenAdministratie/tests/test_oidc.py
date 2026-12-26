@@ -1,8 +1,9 @@
 from datetime import date, timedelta
 from unittest.mock import MagicMock, patch
 
-from django.contrib.auth import get_user_model
+from django.contrib.auth import authenticate, get_user_model
 from django.test import TestCase, override_settings
+from django.urls import reverse
 
 from LedenAdministratie.models import Member, MemberType, Stripcard
 from LedenAdministratie.oidc import DJOOAuth2Validator
@@ -81,6 +82,22 @@ class DJOOAuth2ValidatorTests(TestCase):
         self.assertTrue(result)
 
     @patch("oauth2_provider.oauth2_validators.OAuth2Validator.validate_user")
+    def test_validate_user_rejects_inactive_user(self, mock_super_validate):
+        mock_super_validate.return_value = True
+        self.member.user.is_active = False
+        request = MagicMock()
+        request.user = self.member.user
+
+        result = self.validator.validate_user(
+            username=self.member.user.username,
+            password="password",
+            client=MagicMock(),
+            request=request,
+        )
+
+        self.assertFalse(result)
+
+    @patch("oauth2_provider.oauth2_validators.OAuth2Validator.validate_user")
     def test_validate_user_inactive_member(self, mock_super_validate):
         mock_super_validate.return_value = True
         self.member.afmeld_datum = date.today() - timedelta(days=1)
@@ -96,6 +113,71 @@ class DJOOAuth2ValidatorTests(TestCase):
             request=request,
         )
         self.assertFalse(result)
+
+    def test_authenticate_rejects_member_with_expired_end_date(self):
+        self.member.user.set_password("password")
+        self.member.user.save()
+        Member.objects.filter(pk=self.member.pk).update(
+            afmeld_datum=date.today() - timedelta(days=1)
+        )
+
+        user = authenticate(
+            username=self.member.user.username,
+            password="password",
+        )
+
+        self.assertIsNone(user)
+        self.assertFalse(User.objects.get(pk=self.member.user.pk).is_active)
+
+    def test_session_is_rejected_after_member_end_date_passes(self):
+        self.member.user.set_password("password")
+        self.member.user.save()
+        self.assertTrue(
+            self.client.login(
+                username=self.member.user.username,
+                password="password",
+            )
+        )
+        Member.objects.filter(pk=self.member.pk).update(
+            afmeld_datum=date.today() - timedelta(days=1)
+        )
+
+        response = self.client.get(reverse("logged_in"))
+
+        self.assertFalse(response.wsgi_request.user.is_authenticated)
+        self.assertFalse(User.objects.get(pk=self.member.user.pk).is_active)
+
+    @patch("oauth2_provider.oauth2_validators.OAuth2Validator.validate_bearer_token")
+    def test_validate_bearer_token_rejects_expired_member(self, mock_super_validate):
+        mock_super_validate.return_value = True
+        Member.objects.filter(pk=self.member.pk).update(
+            afmeld_datum=date.today() - timedelta(days=1)
+        )
+        request = MagicMock()
+        request.user = User.objects.get(pk=self.member.user.pk)
+
+        result = self.validator.validate_bearer_token("token", [], request)
+
+        self.assertFalse(result)
+        self.assertFalse(User.objects.get(pk=self.member.user.pk).is_active)
+
+    @patch("oauth2_provider.oauth2_validators.OAuth2Validator.validate_refresh_token")
+    def test_validate_refresh_token_rejects_expired_member(self, mock_super_validate):
+        mock_super_validate.return_value = True
+        Member.objects.filter(pk=self.member.pk).update(
+            afmeld_datum=date.today() - timedelta(days=1)
+        )
+        request = MagicMock()
+        request.user = User.objects.get(pk=self.member.user.pk)
+
+        result = self.validator.validate_refresh_token(
+            refresh_token="refresh-token",
+            client=MagicMock(),
+            request=request,
+        )
+
+        self.assertFalse(result)
+        self.assertFalse(User.objects.get(pk=self.member.user.pk).is_active)
 
     @patch("oauth2_provider.oauth2_validators.OAuth2Validator.validate_user")
     def test_validate_user_super_fails(self, mock_super_validate):

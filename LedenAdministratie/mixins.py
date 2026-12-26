@@ -3,6 +3,8 @@ from django.contrib.auth.mixins import UserPassesTestMixin
 from django.http import HttpResponseForbidden
 from oauth2_provider.views import ClientProtectedResourceView
 
+from LedenAdministratie.authentication import is_user_active
+
 
 class PermissionRequiredMixin(UserPassesTestMixin):
     required_permission = "LedenAdministratie.view_member"
@@ -11,7 +13,7 @@ class PermissionRequiredMixin(UserPassesTestMixin):
         if (
             user.is_authenticated
             and user.has_perm(self.required_permission)
-            and user.is_active
+            and is_user_active(user)
         ):
             return True
         return False

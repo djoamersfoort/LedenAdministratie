@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
@@ -82,6 +82,18 @@ class ViewTestCase(TestCase):
 
 @override_settings(PASSWORD_HASHERS=FAST_HASHERS)
 class ViewTests(ViewTestCase):
+    def test_permission_required_mixin_rejects_expired_member(self):
+        perm = Permission.objects.get(codename="view_member")
+        self.member.user.user_permissions.add(perm)
+        Member.objects.filter(pk=self.member.pk).update(
+            afmeld_datum=date.today() - timedelta(days=1)
+        )
+        user = User.objects.get(pk=self.member.user.pk)
+
+        self.assertFalse(PermissionRequiredMixin().check_user(user))
+        user.refresh_from_db()
+        self.assertFalse(user.is_active)
+
     def test_logged_in_view_unverified_or_no_perm_redirects_to_profile(self):
         request = self.factory.get("/logged_in/")
         request.user = self.member.user
