@@ -1,21 +1,33 @@
 from datetime import date
 from decimal import Decimal
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
+from django.core.exceptions import PermissionDenied
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
 from LedenAdministratie.mixins import PermissionRequiredMixin
-from LedenAdministratie.models import Invoice, Member, MemberType, Note, Stripcard
+from LedenAdministratie.models import (
+    Invoice,
+    Member,
+    MemberType,
+    Note,
+    Setting,
+    Stripcard,
+)
 from LedenAdministratie.views import (
     InvoiceDeleteView,
     InvoicePayFullView,
+    InvoicePayPartView,
+    InvoiceSendView,
     LoggedInView,
     MemberDeleteNoteView,
     MemberDownloadNoteAttachmentView,
     Profile,
+    SettingsView,
+    StripcardCreateView,
     StripcardDeleteView,
 )
 
@@ -188,7 +200,7 @@ class ViewTests(TestCase):
             amount_payed=Decimal("0.00"),
             username="admin",
         )
-        perm = Permission.objects.get(codename="view_invoice")
+        perm = Permission.objects.get(codename="change_invoice")
         self.member.user.user_permissions.add(perm)
 
         request = self.factory.get(f"/invoice/pay_full/{invoice.pk}")
@@ -207,7 +219,7 @@ class ViewTests(TestCase):
             amount_payed=Decimal("0.00"),
             username="admin",
         )
-        perm = Permission.objects.get(codename="view_invoice")
+        perm = Permission.objects.get(codename="change_invoice")
         self.member.user.user_permissions.add(perm)
 
         request = self.factory.post(f"/invoice/pay_full/{invoice.pk}")
@@ -218,6 +230,149 @@ class ViewTests(TestCase):
         self.assertEqual(response.status_code, 302)
         invoice.refresh_from_db()
         self.assertEqual(invoice.amount_payed, Decimal("20.00"))
+
+    def test_invoice_pay_full_view_requires_change_permission(self):
+        invoice = Invoice.objects.create(
+            member=self.member,
+            amount=Decimal("20.00"),
+            amount_payed=Decimal("0.00"),
+            username="admin",
+        )
+        perm = Permission.objects.get(codename="view_invoice")
+        self.member.user.user_permissions.add(perm)
+
+        request = self.factory.post(f"/invoice/pay_full/{invoice.pk}")
+        request.user = self.member.user
+        request.user.is_verified = lambda: True
+
+        with self.assertRaises(PermissionDenied):
+            InvoicePayFullView.as_view()(request, pk=invoice.pk)
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.amount_payed, Decimal("0.00"))
+
+    def test_invoice_pay_part_view_requires_change_permission(self):
+        invoice = Invoice.objects.create(
+            member=self.member,
+            amount=Decimal("20.00"),
+            amount_payed=Decimal("0.00"),
+            username="admin",
+        )
+        perm = Permission.objects.get(codename="view_invoice")
+        self.member.user.user_permissions.add(perm)
+
+        request = self.factory.post(
+            f"/invoice/pay_part/{invoice.pk}", {"amount_payed": "5.00"}
+        )
+        request.user = self.member.user
+        request.user.is_verified = lambda: True
+
+        with self.assertRaises(PermissionDenied):
+            InvoicePayPartView.as_view()(request, pk=invoice.pk)
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.amount_payed, Decimal("0.00"))
+
+    def test_invoice_send_view_requires_change_permission(self):
+        perm = Permission.objects.get(codename="view_invoice")
+        self.member.user.user_permissions.add(perm)
+
+        request = self.factory.post("/invoice/send/")
+        request.user = self.member.user
+        request.user.is_verified = lambda: True
+
+        with self.assertRaises(PermissionDenied):
+            InvoiceSendView.as_view()(request)
+
+    def test_settings_view_requires_change_permission_to_save(self):
+        setting = Setting.objects.create(name="invoice_amount_year", value="100.00")
+        perm = Permission.objects.get(codename="view_setting")
+        self.member.user.user_permissions.add(perm)
+
+        request = self.factory.post(
+            "/settings/",
+            {
+                "invoice_amount_year": "200.00",
+                "invoice_amount_year_senior": "215.00",
+                "invoice_amount_day": "6.00",
+                "invoice_amount_month": "14.50",
+                "invoice_amount_sponsor": "150.00",
+                "welcome_pdf_location": "https://example.com/welcome.pdf",
+            },
+        )
+        request.user = self.member.user
+        request.user.is_verified = lambda: True
+
+        with self.assertRaises(PermissionDenied):
+            SettingsView.as_view()(request)
+        setting.refresh_from_db()
+        self.assertEqual(setting.value, "100.00")
+
+    def get_stripcard_create_request(self, create_invoice):
+        data = {
+            "issue_date": "2026-12-26",
+            "expiration_date": "2028-12-26",
+            "count": "10",
+        }
+        if create_invoice:
+            data["create_invoice"] = "on"
+        request = self.factory.post(
+            f"/stripcard/create/{self.member.pk}/", data
+        )
+        request.user = self.member.user
+        request.user.is_verified = lambda: True
+        return request
+
+    def test_stripcard_create_requires_invoice_permission_when_requested(self):
+        perm = Permission.objects.get(codename="add_stripcard")
+        self.member.user.user_permissions.add(perm)
+
+        with patch(
+            "LedenAdministratie.views.InvoiceTool.create_invoice"
+        ) as create_invoice, patch(
+            "LedenAdministratie.views.InvoiceTool.get_defaults_for_invoice_type",
+            return_value=[{"count": 10, "amount": Decimal("6.00")}],
+        ):
+            with self.assertRaises(PermissionDenied):
+                StripcardCreateView.as_view()(
+                    self.get_stripcard_create_request(create_invoice=True),
+                    member_id=self.member.pk,
+                )
+        create_invoice.assert_not_called()
+        self.assertFalse(Stripcard.objects.exists())
+        self.assertFalse(Invoice.objects.exists())
+
+    def test_stripcard_create_without_invoice_needs_only_stripcard_permission(self):
+        perm = Permission.objects.get(codename="add_stripcard")
+        self.member.user.user_permissions.add(perm)
+
+        response = StripcardCreateView.as_view()(
+            self.get_stripcard_create_request(create_invoice=False),
+            member_id=self.member.pk,
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(Stripcard.objects.filter(member=self.member).exists())
+        self.assertFalse(Invoice.objects.exists())
+
+    def test_stripcard_create_with_invoice_permission(self):
+        self.member.user.user_permissions.add(
+            Permission.objects.get(codename="add_stripcard"),
+            Permission.objects.get(codename="add_invoice"),
+        )
+
+        with patch(
+            "LedenAdministratie.views.InvoiceTool.create_invoice"
+        ) as create_invoice, patch(
+            "LedenAdministratie.views.InvoiceTool.get_defaults_for_invoice_type",
+            return_value=[{"count": 10, "amount": Decimal("6.00")}],
+        ):
+            response = StripcardCreateView.as_view()(
+                self.get_stripcard_create_request(create_invoice=True),
+                member_id=self.member.pk,
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(Stripcard.objects.filter(member=self.member).exists())
+        create_invoice.assert_called_once()
 
     def test_stripcard_delete_view_get_method_not_allowed(self):
         stripcard = Stripcard.objects.create(
