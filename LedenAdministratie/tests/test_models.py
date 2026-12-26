@@ -15,6 +15,7 @@ from LedenAdministratie.models import (
     Setting,
     Stripcard,
 )
+from LedenAdministratie.authentication import is_user_active
 
 User = get_user_model()
 FAST_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
@@ -87,6 +88,19 @@ class MemberModelTests(TestCase):
         self.assertEqual(user.last_name, "Pietersen")
         self.assertEqual(user.username, "piet.pietersen@example.com")
         self.assertEqual(user.email, "piet.pietersen@example.com")
+
+    def test_re_enrolling_member_reactivates_linked_user(self):
+        member = self.create_sample_member(
+            afmeld_datum=date.today() - timedelta(days=1)
+        )
+        user = member.user
+        self.assertFalse(is_user_active(user))
+
+        member.afmeld_datum = None
+        member.save()
+
+        user.refresh_from_db()
+        self.assertTrue(user.is_active)
 
     def test_member_full_name_and_str(self):
         member = self.create_sample_member(first_name="Klaas", last_name="de Vries")
