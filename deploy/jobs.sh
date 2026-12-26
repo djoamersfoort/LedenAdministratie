@@ -11,7 +11,7 @@ while true; do
   python manage.py retry_deferred --cron 1
   echo "[$(date)] Cleaning old email logs."
   python manage.py purge_mail_log -r all 90
-  echo "{$(date)] Syncing Stripcards."
+  echo "[$(date)] Syncing Stripcards."
 
   python manage.py sync_stripcards
   sleep 3600
