@@ -6,6 +6,7 @@ import filetype
 import requests
 from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied
 from django.core.mail import EmailMessage
 from django.db.models import Q, F
 from django.forms import formset_factory
@@ -321,7 +322,7 @@ class InvoicePaymentView(OTPRequiredMixin, PermissionRequiredMixin, ListView):
 
 
 class InvoicePayFullView(OTPRequiredMixin, PermissionRequiredMixin, View):
-    required_permission = "LedenAdministratie.view_invoice"
+    required_permission = "LedenAdministratie.change_invoice"
 
     def post(self, request, *args, **kwargs):
         invoice = Invoice.objects.get(pk=kwargs["pk"])
@@ -334,7 +335,7 @@ class InvoicePayPartView(OTPRequiredMixin, PermissionRequiredMixin, UpdateView):
     model = Invoice
     template_name = "invoice_partial_payment.html"
     form_class = forms.InvoicePartialPaymentForm
-    required_permission = "LedenAdministratie.view_invoice"
+    required_permission = "LedenAdministratie.change_invoice"
 
     def get_success_url(self):
         if self.kwargs.get("member_id"):
@@ -344,7 +345,7 @@ class InvoicePayPartView(OTPRequiredMixin, PermissionRequiredMixin, UpdateView):
 
 class InvoiceSendView(OTPRequiredMixin, PermissionRequiredMixin, FormView):
     template_name = "invoice_send.html"
-    required_permission = "LedenAdministratie.view_invoice"
+    required_permission = "LedenAdministratie.change_invoice"
     form_class = forms.InvoiceSelectionForm
     success_url = reverse_lazy("invoice_send")
 
@@ -553,7 +554,7 @@ class SettingsView(OTPRequiredMixin, PermissionRequiredMixin, FormView):
         "types": MemberType.objects.all(),
     }
     success_url = reverse_lazy("members")
-    required_permission = "LedenAdministratie.view_setting"
+    required_permission = "LedenAdministratie.change_setting"
 
     def get_initial(self):
         initial = super().get_initial()
@@ -588,6 +589,11 @@ class StripcardCreateView(OTPRequiredMixin, PermissionRequiredMixin, CreateView)
         return reverse("lid_edit", kwargs={"pk": self.kwargs["member_id"]})
 
     def form_valid(self, form: forms.StripcardForm):
+        if form.cleaned_data["create_invoice"] and not self.request.user.has_perm(
+            "LedenAdministratie.add_invoice"
+        ):
+            raise PermissionDenied
+
         member_id = self.kwargs["member_id"]
         form.instance.member = Member.objects.get(pk=member_id)
         form.instance.issued_by = self.request.user.first_name
