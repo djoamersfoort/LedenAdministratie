@@ -72,6 +72,7 @@ class Member(models.Model):
         self.user.last_name = self.last_name
         self.user.username = self.email_address.lower()
         self.user.email = self.email_address
+        self.user.is_active = self.is_active()
         self.user.save()
 
     def _calculate_age(self, on_date=date.today()) -> int:
