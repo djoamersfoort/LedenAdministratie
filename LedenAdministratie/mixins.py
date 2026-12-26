@@ -36,7 +36,11 @@ class AllowListedClientCredentialsMixin(ClientProtectedResourceView):
         if not hasattr(request, "access_token"):
             return HttpResponseForbidden()
 
-        client_id = request.access_token.application.client_id
+        token = request.access_token
+        if not token.is_valid() or token.user is not None:
+            return HttpResponseForbidden()
+
+        client_id = token.application.client_id
         if client_id not in self.get_allowed_client_ids():
             return HttpResponseForbidden()
         return super().dispatch(request, *args, **kwargs)

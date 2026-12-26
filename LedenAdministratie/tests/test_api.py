@@ -88,7 +88,7 @@ class ApiTestCaseBase(TestCase):
 
     def create_token(self, app, user=None, scopes="user/basic", token_str="test_token"):
         return AccessToken.objects.create(
-            user=user or self.app_user,
+            user=user,
             application=app,
             token=token_str,
             expires=timezone.now() + timedelta(days=1),
@@ -125,6 +125,24 @@ class SmoelenboekApiTests(ApiTestCaseBase):
         self.assertEqual(member_data["user_id"], f"idp-{self.member.user.pk}")
         self.assertEqual(member_data["types"], "member")
         self.assertIn("signature=", member_data["photo"])
+
+    def test_smoelenboek_rejects_user_access_token(self):
+        token = self.create_token(
+            self.allowed_app, user=self.member.user, token_str="user_tok"
+        )
+        response = self.client.get(
+            "/api/v1/smoelenboek/", HTTP_AUTHORIZATION=f"Bearer {token.token}"
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_smoelenboek_rejects_expired_token(self):
+        token = self.create_token(self.allowed_app, token_str="expired_tok")
+        token.expires = timezone.now() - timedelta(seconds=1)
+        token.save(update_fields=["expires"])
+        response = self.client.get(
+            "/api/v1/smoelenboek/", HTTP_AUTHORIZATION=f"Bearer {token.token}"
+        )
+        self.assertEqual(response.status_code, 403)
 
     def test_smoelenboek_excludes_inactive_members(self):
         self.create_member(
@@ -186,6 +204,16 @@ class SmoelenboekUserApiTests(ApiTestCaseBase):
         self.assertEqual(data["last_name"], "Jansen")
         self.assertEqual(data["types"], "member")
         self.assertIn("signature=", data["photo"])
+
+    def test_user_rejects_user_access_token(self):
+        token = self.create_token(
+            self.allowed_app, user=self.member.user, token_str="user_tok"
+        )
+        response = self.client.get(
+            f"/api/v1/smoelenboek/{self.member.id}/",
+            HTTP_AUTHORIZATION=f"Bearer {token.token}",
+        )
+        self.assertEqual(response.status_code, 403)
 
 
 @override_settings(PASSWORD_HASHERS=FAST_HASHERS)

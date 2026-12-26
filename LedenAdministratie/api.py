@@ -73,7 +73,7 @@ class ApiV1SmoelenboekSigned(View):
 
 class ApiV1SmoelenboekUser(AllowListedClientCredentialsMixin):
     def get(self, request, *args, **kwargs):
-        large = request.GET.get("large", "0") == "1"
+        large = request.GET.get("large", "0")
         userid = self.kwargs["pk"]
         try:
             member = Member.objects.get(pk=userid)
