@@ -25,6 +25,7 @@ from LedenAdministratie.views import (
     LoggedInView,
     MemberDeleteNoteView,
     MemberDownloadNoteAttachmentView,
+    MemberUpdateView,
     Profile,
     SettingsView,
     StripcardCreateView,
@@ -82,6 +83,26 @@ class ViewTestCase(TestCase):
 
 @override_settings(PASSWORD_HASHERS=FAST_HASHERS)
 class ViewTests(ViewTestCase):
+    def test_member_update_ignores_email_change_from_non_superuser(self):
+        perm = Permission.objects.get(codename="change_member")
+        self.member.user.user_permissions.add(perm)
+        original_email = self.member.email_address
+        request = self.factory.post(
+            f"/member/edit/{self.member.pk}/",
+            {"email_address": "attacker@example.com"},
+        )
+        request.user = self.member.user
+        view = MemberUpdateView()
+        view.setup(request, pk=self.member.pk)
+        view.object = self.member
+
+        form = view.get_form()
+        form.is_valid()
+
+        self.assertTrue(form.fields["email_address"].disabled)
+        self.assertEqual(form.cleaned_data["email_address"], original_email)
+        self.assertNotIn("email_address", form.changed_data)
+
     def test_permission_required_mixin_rejects_expired_member(self):
         perm = Permission.objects.get(codename="view_member")
         self.member.user.user_permissions.add(perm)

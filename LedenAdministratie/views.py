@@ -115,6 +115,8 @@ class MemberUpdateView(OTPRequiredMixin, PermissionRequiredMixin, UpdateView):
         if not self.request.user.has_perm("LedenAdministratie.change_member"):
             for _, field in form.fields.items():
                 field.widget.attrs["disabled"] = True
+        if not self.request.user.is_superuser:
+            form.fields["email_address"].disabled = True
         return form
 
     def get_success_url(self):
