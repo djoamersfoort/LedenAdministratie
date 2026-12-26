@@ -61,8 +61,7 @@ class PermissionRequiredMixinTests(TestCase):
         self.assertFalse(self.mixin.check_user(self.user))
 
 
-@override_settings(PASSWORD_HASHERS=FAST_HASHERS)
-class ViewTests(TestCase):
+class ViewTestCase(TestCase):
     def setUp(self):
         self.factory = RequestFactory()
         self.type_member = MemberType.objects.create(slug="member", display_name="Lid")
@@ -80,6 +79,9 @@ class ViewTests(TestCase):
             aanmeld_datum=date(2020, 1, 1),
         )
 
+
+@override_settings(PASSWORD_HASHERS=FAST_HASHERS)
+class ViewTests(ViewTestCase):
     def test_logged_in_view_unverified_or_no_perm_redirects_to_profile(self):
         request = self.factory.get("/logged_in/")
         request.user = self.member.user
@@ -231,6 +233,45 @@ class ViewTests(TestCase):
         invoice.refresh_from_db()
         self.assertEqual(invoice.amount_payed, Decimal("20.00"))
 
+    def test_stripcard_delete_view_get_method_not_allowed(self):
+        stripcard = Stripcard.objects.create(
+            member=self.member,
+            issue_date=date(2023, 1, 1),
+            issued_by="admin",
+            count=10,
+        )
+        perm = Permission.objects.get(codename="delete_stripcard")
+        self.member.user.user_permissions.add(perm)
+
+        request = self.factory.get(f"/stripcard/delete/{stripcard.pk}")
+        request.user = self.member.user
+        request.user.is_verified = lambda: True
+
+        response = StripcardDeleteView.as_view()(request, pk=stripcard.pk)
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(Stripcard.objects.filter(pk=stripcard.pk).exists())
+
+    def test_stripcard_delete_view_post_success(self):
+        stripcard = Stripcard.objects.create(
+            member=self.member,
+            issue_date=date(2023, 1, 1),
+            issued_by="admin",
+            count=10,
+        )
+        perm = Permission.objects.get(codename="delete_stripcard")
+        self.member.user.user_permissions.add(perm)
+
+        request = self.factory.post(f"/stripcard/delete/{stripcard.pk}")
+        request.user = self.member.user
+        request.user.is_verified = lambda: True
+
+        response = StripcardDeleteView.as_view()(request, pk=stripcard.pk)
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Stripcard.objects.filter(pk=stripcard.pk).exists())
+
+
+@override_settings(PASSWORD_HASHERS=FAST_HASHERS)
+class PermissionViewTests(ViewTestCase):
     def test_invoice_pay_full_view_requires_change_permission(self):
         invoice = Invoice.objects.create(
             member=self.member,
@@ -314,9 +355,7 @@ class ViewTests(TestCase):
         }
         if create_invoice:
             data["create_invoice"] = "on"
-        request = self.factory.post(
-            f"/stripcard/create/{self.member.pk}/", data
-        )
+        request = self.factory.post(f"/stripcard/create/{self.member.pk}/", data)
         request.user = self.member.user
         request.user.is_verified = lambda: True
         return request
@@ -373,39 +412,3 @@ class ViewTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertTrue(Stripcard.objects.filter(member=self.member).exists())
         create_invoice.assert_called_once()
-
-    def test_stripcard_delete_view_get_method_not_allowed(self):
-        stripcard = Stripcard.objects.create(
-            member=self.member,
-            issue_date=date(2023, 1, 1),
-            issued_by="admin",
-            count=10,
-        )
-        perm = Permission.objects.get(codename="delete_stripcard")
-        self.member.user.user_permissions.add(perm)
-
-        request = self.factory.get(f"/stripcard/delete/{stripcard.pk}")
-        request.user = self.member.user
-        request.user.is_verified = lambda: True
-
-        response = StripcardDeleteView.as_view()(request, pk=stripcard.pk)
-        self.assertEqual(response.status_code, 405)
-        self.assertTrue(Stripcard.objects.filter(pk=stripcard.pk).exists())
-
-    def test_stripcard_delete_view_post_success(self):
-        stripcard = Stripcard.objects.create(
-            member=self.member,
-            issue_date=date(2023, 1, 1),
-            issued_by="admin",
-            count=10,
-        )
-        perm = Permission.objects.get(codename="delete_stripcard")
-        self.member.user.user_permissions.add(perm)
-
-        request = self.factory.post(f"/stripcard/delete/{stripcard.pk}")
-        request.user = self.member.user
-        request.user.is_verified = lambda: True
-
-        response = StripcardDeleteView.as_view()(request, pk=stripcard.pk)
-        self.assertEqual(response.status_code, 302)
-        self.assertFalse(Stripcard.objects.filter(pk=stripcard.pk).exists())
