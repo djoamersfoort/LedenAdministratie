@@ -52,7 +52,8 @@ class Member(models.Model):
             except Exception as e:  # pylint: disable=broad-exception-caught
                 print(f"Warning: thumbnail creation failed: {e}")
 
-        if self.user is None:
+        # Pending members don't get a User, so they can't log in
+        if self.user is None and not self.pending:
             # Create new linked User
             self.user = get_user_model()()
             # Can't set an 'unusable_password' here, because it disables password resets
@@ -66,6 +67,9 @@ class Member(models.Model):
             using=using,
             update_fields=update_fields,
         )
+
+        if self.user is None:
+            return
 
         # Update user fields
         self.user.first_name = self.first_name
@@ -136,6 +140,8 @@ class Member(models.Model):
         return "member" in slugs
 
     def is_active(self) -> bool:
+        if self.pending:
+            return False
         return self.afmeld_datum is None or self.afmeld_datum > timezone.now().date()
 
     def __str__(self) -> str:
@@ -193,6 +199,8 @@ class Member(models.Model):
     revbank_account = models.CharField(
         max_length=255, blank=True, null=False, default=""
     )
+    # Signed up through the public form, but not accepted yet
+    pending = models.BooleanField(default=False, verbose_name="Nog te beoordelen")
     age = property(_calculate_age)
 
 

@@ -80,7 +80,13 @@ Je krijgt dan 1 json hash terug met de details van die user:
 ## Contactformulier
 Op `/contact/` staat een openbaar contactformulier, waarvoor geen account nodig is. Berichten worden gemaild naar het adres dat bij 'Instellingen' is ingevuld (indien leeg: `EMAIL_SENDER`).
 
-Het formulier is tegen spam beveiligd met Google reCAPTCHA v3. Vul hiervoor `RECAPTCHA_SITE_KEY` en `RECAPTCHA_SECRET_KEY` in `settings.py` in. Zonder deze keys werkt het formulier alleen als `DEBUG` aan staat.
+## Aanmeldformulier
+Op `/aanmelden/` kan iemand zich zonder account aanmelden als lid. De getoonde prijs wordt berekend met de factuurbedragen bij 'Instellingen'.
+
+Een aanmelding is een lid met de status `pending`. Deze heeft nog geen gebruikersaccount en komt niet voor in de API's, ledenlijst, export, mailings en facturatie. Het bestuur krijgt een e-mail op hetzelfde adres als voor contactberichten, en beoordeelt de aanmelding via 'Aanmeldingen'. De ouders krijgen een bevestiging per e-mail. Met 'Volledig lid maken' wordt het account aangemaakt en de welkomstmail verstuurd.
+
+## reCAPTCHA
+Beide formulieren zijn tegen spam beveiligd met Google reCAPTCHA v3. Vul hiervoor `RECAPTCHA_SITE_KEY` en `RECAPTCHA_SECRET_KEY` in `settings.py` in. Zonder deze keys werken de formulieren alleen als `DEBUG` aan staat.
 
 ## Docker
 Van dit project wordt automatisch een docker container gebouwd. Deze is hier te vinden:

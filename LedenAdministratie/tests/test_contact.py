@@ -56,7 +56,7 @@ class ContactViewTests(TestCase):
         Setting.objects.create(name="contact_form_email", value="contact@example.com")
         self.assertRedirects(self.submit(), self.sent_url)
 
-        self.verify.assert_called_once_with("token")
+        self.verify.assert_called_once_with("token", "contact")
         self.assertEqual(len(mail.outbox), 1)
         message = mail.outbox[0]
         self.assertEqual(message.to, ["contact@example.com"])
@@ -144,23 +144,23 @@ class RecaptchaTests(SimpleTestCase):
         ):
             with self.subTest(result=result):
                 post.return_value.json.return_value = result
-                self.assertIs(recaptcha.verify("token"), expected)
+                self.assertIs(recaptcha.verify("token", "contact"), expected)
         self.assertEqual(
             post.call_args.kwargs["data"],
             {"secret": "secret-key", "response": "token"},
         )
 
     def test_missing_token(self, post):
-        self.assertFalse(recaptcha.verify(""))
+        self.assertFalse(recaptcha.verify("", "contact"))
         post.assert_not_called()
 
     def test_unreachable(self, post):
         post.side_effect = requests.ConnectionError
-        self.assertFalse(recaptcha.verify("token"))
+        self.assertFalse(recaptcha.verify("token", "contact"))
 
     def test_missing_key_is_only_allowed_in_development(self, post):
         with override_settings(RECAPTCHA_SECRET_KEY="", DEBUG=False):
-            self.assertFalse(recaptcha.verify("token"))
+            self.assertFalse(recaptcha.verify("token", "contact"))
         with override_settings(RECAPTCHA_SECRET_KEY="", DEBUG=True):
-            self.assertTrue(recaptcha.verify("token"))
+            self.assertTrue(recaptcha.verify("token", "contact"))
         post.assert_not_called()

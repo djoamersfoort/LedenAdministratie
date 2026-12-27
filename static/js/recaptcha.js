@@ -14,7 +14,7 @@
         grecaptcha.ready(async () => {
             try {
                 form.elements.recaptcha.value = await grecaptcha.execute(
-                    form.dataset.recaptchaKey, { action: "contact" }
+                    form.dataset.recaptchaKey, { action: form.dataset.recaptchaAction }
                 );
             } catch (error) {
                 console.error("reCAPTCHA failed", error);

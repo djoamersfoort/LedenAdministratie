@@ -144,6 +144,9 @@ urlpatterns = [
     path("email/log/", views.EmailLogView.as_view(), name="email_log"),
     path("contact/", views.ContactView.as_view(), name="contact"),
     path("contact/verzonden/", views.ContactSentView.as_view(), name="contact_sent"),
+    path("aanmelden/", views.SignupView.as_view(), name="signup"),
+    path("aanmelden/verzonden/", views.SignupSentView.as_view(), name="signup_sent"),
+    path("triage/", views.TriageView.as_view(), name="triage"),
     path("settings/", views.SettingsView.as_view(), name="settings"),
     path("api/v1/smoelenboek/", api.ApiV1Smoelenboek.as_view()),
     path(

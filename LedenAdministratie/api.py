@@ -20,7 +20,8 @@ class ApiV1Smoelenboek(AllowListedClientCredentialsMixin):
         large = request.GET.get("large", "0")
         members = (
             Member.objects.filter(
-                Q(afmeld_datum__gt=timezone.now()) | Q(afmeld_datum=None)
+                Q(afmeld_datum__gt=timezone.now()) | Q(afmeld_datum=None),
+                pending=False,
             )
             .order_by("first_name")
             .defer("foto", "thumbnail")
@@ -76,7 +77,7 @@ class ApiV1SmoelenboekUser(AllowListedClientCredentialsMixin):
         large = request.GET.get("large", "0")
         userid = self.kwargs["pk"]
         try:
-            member = Member.objects.get(pk=userid)
+            member = Member.objects.get(pk=userid, pending=False)
         except Member.DoesNotExist:
             return HttpResponse(status=404)
 

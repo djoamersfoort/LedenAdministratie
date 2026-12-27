@@ -6,6 +6,14 @@
 
 {% include 'alerts.html' %}
 
+{% if object.pending %}
+<div class="alert alert-warning">
+    <span data-feather="user-check"></span>
+    Dit is een nieuwe aanmelding. {{ object.first_name }} kan nog niet inloggen en is nog niet zichtbaar in andere systemen.
+    Bij het volledig lid maken wordt de welkomstmail verstuurd.
+</div>
+{% endif %}
+
 <form method="post" enctype="multipart/form-data">
     {% csrf_token %}
 
@@ -133,6 +141,9 @@
 
     {% if perms.LedenAdministratie.change_member %}
     <button type="submit" class="btn btn-success my-5">Opslaan</button>
+    {% if object.pending %}
+    <button type="submit" name="approve" class="btn btn-primary my-5">Volledig lid maken</button>
+    {% endif %}
     {% endif %}
     <button onclick="javascript:history.go(-1)" type="button" class="btn btn-secondary my-5">Annuleren</button>
 

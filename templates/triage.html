@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+    <div class="alert alert-info bg-secondary text-white">
+        Aanmeldingen om te beoordelen:
+        <span class="badge badge-light">{{ object_list|length }}</span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover table-sm">
+            <thead class="thead-light">
+            <tr>
+                <th>Naam</th>
+                <th>Leeftijd</th>
+                <th>Woonplaats</th>
+                <th>Type</th>
+                <th>Dagen</th>
+                <th>Aangemeld op</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for lid in object_list %}
+                <tr>
+                    <td><a href="{% url 'lid_edit' lid.pk %}" class="text-dark">{{ lid }}</a></td>
+                    <td>{{ lid.age }}</td>
+                    <td>{{ lid.woonplaats }}</td>
+                    <td>{{ lid.get_types_display }}</td>
+                    <td>{{ lid.get_days_display }}</td>
+                    <td>{{ lid.aanmeld_datum|date:"d-m-Y" }}</td>
+                    <td class="text-right">
+                        <a href="{% url 'lid_edit' lid.pk %}" class="btn-sm btn-success" title="Bekijken">
+                            <span data-feather="edit"></span>
+                        </a>
+                        {% if perms.LedenAdministratie.delete_member %}
+                        <a href="{% url 'lid_delete' lid.pk %}" class="btn-sm btn-danger" title="Verwijderen">
+                            <span data-feather="trash-2"></span>
+                        </a>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="7">Er zijn geen nieuwe aanmeldingen.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+{% endblock %}

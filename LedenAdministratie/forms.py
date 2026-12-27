@@ -32,7 +32,16 @@ class MemberForm(forms.ModelForm):
 
     class Meta:
         model = Member
-        exclude = ["thumbnail", "user"]  # pylint: disable=modelform-uses-exclude
+        # pylint: disable-next=modelform-uses-exclude
+        exclude = ["thumbnail", "user", "pending"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.instance.geslacht:
+            # Not asked when signing up. Don't silently select the first option
+            field = self.fields["geslacht"]
+            field.choices = [("", "Maak een keuze"), *field.choices]
+            field.error_messages["required"] = "Kies een geslacht"
 
     def save(self, commit=True):
         if "foto" in self.changed_data:
@@ -173,12 +182,39 @@ class SettingsForm(forms.Form):
     contact_form_email = forms.EmailField(
         max_length=254,
         required=False,
-        label="Ontvanger van berichten uit het contactformulier",
+        label="Ontvanger van contactberichten en nieuwe aanmeldingen",
         help_text=f"Indien leeg: {settings.EMAIL_SENDER}",
     )
 
 
-class ContactForm(forms.Form):
+class PublicForm(forms.Form):
+    """Base for forms which can be used without an account"""
+
+    recaptcha_action = ""
+    recaptcha = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    def clean_first_name(self):
+        # Used in the subject, which can't contain newlines
+        return " ".join(self.cleaned_data["first_name"].split())
+
+    def clean_last_name(self):
+        return " ".join(self.cleaned_data["last_name"].split())
+
+    def clean(self):
+        super().clean()
+        # Only verify complete forms, a token can be verified just once
+        if not self.errors and not recaptcha.verify(
+            self.cleaned_data["recaptcha"], self.recaptcha_action
+        ):
+            raise ValidationError(
+                "We konden niet controleren of u een mens bent. Probeer het nog eens, "
+                "of mail ons via info@djoamersfoort.nl."
+            )
+        return self.cleaned_data
+
+
+class ContactForm(PublicForm):
+    recaptcha_action = "contact"
     first_name = forms.CharField(
         max_length=40,
         label="Voornaam",
@@ -201,24 +237,102 @@ class ContactForm(forms.Form):
         label="Ik stem ermee in dat DJO mijn ingediende informatie opslaat "
         "zodat zij op mijn vraag kunnen reageren."
     )
-    recaptcha = forms.CharField(required=False, widget=forms.HiddenInput)
 
-    def clean_first_name(self):
-        # Used in the subject, which can't contain newlines
-        return " ".join(self.cleaned_data["first_name"].split())
 
-    def clean_last_name(self):
-        return " ".join(self.cleaned_data["last_name"].split())
+# PublicForm has to come first: ModelForm.clean() doesn't call super()
+class SignupForm(PublicForm, forms.ModelForm):
+    recaptcha_action = "aanmelden"
 
-    def clean(self):
-        cleaned_data = super().clean()
-        # Only verify complete forms, a token can be verified just once
-        if not self.errors and not recaptcha.verify(cleaned_data["recaptcha"]):
-            raise ValidationError(
-                "We konden niet controleren of u een mens bent. Probeer het nog eens, "
-                "of mail ons via info@djoamersfoort.nl."
-            )
-        return cleaned_data
+    membership = forms.ChoiceField(
+        label="Soort lidmaatschap",
+        choices=(
+            ("member", "Regulier abonnement (per jaar)"),
+            ("strippenkaart", "Strippenkaart (10 keer, 2 jaar geldig)"),
+        ),
+        widget=forms.RadioSelect,
+    )
+    days = forms.TypedChoiceField(
+        label="Aantal dagen",
+        choices=((1, "Alleen vrijdag of zaterdag"), (2, "Zowel vrijdag als zaterdag")),
+        coerce=int,
+        widget=forms.RadioSelect,
+    )
+    media_toestemming = forms.TypedChoiceField(
+        label="Media toestemming",
+        help_text="We maken voor DJO graag promotiemateriaal "
+        "(waaronder social media, flyers en de website).",
+        choices=(
+            (
+                1,
+                "Ik heb geen bezwaar dat beeldmateriaal van mijn kind hiervoor gebruikt wordt.",
+            ),
+            (3, "Wel bezwaar"),
+        ),
+        coerce=int,
+        widget=forms.RadioSelect,
+    )
+    gebdat = forms.DateField(
+        label="Geboortedatum",
+        widget=forms.DateInput(
+            format="%Y-%m-%d", attrs={"type": "date", "autocomplete": "off"}
+        ),
+        input_formats=["%Y-%m-%d", "%d-%m-%Y"],
+    )
+    # The address also becomes the username, which is limited to 150 characters
+    email_address = forms.EmailField(max_length=150, label="E-mailadres lid")
+    email_ouders = forms.EmailField(
+        max_length=200,
+        label="E-mailadres ouders",
+        widget=forms.EmailInput(attrs={"autocomplete": "email"}),
+    )
+    remarks = forms.CharField(
+        max_length=5000,
+        required=False,
+        label="Overige opmerkingen",
+        widget=forms.Textarea(attrs={"rows": 4}),
+    )
+    consent = forms.BooleanField(
+        label="Ik stem ermee in dat DJO mijn ingediende informatie opslaat "
+        "zodat zij mijn aanmelding kunnen verwerken."
+    )
+
+    class Meta:
+        model = Member
+        fields = [
+            "first_name",
+            "last_name",
+            "email_address",
+            "email_ouders",
+            "telnr_ouders",
+            "gebdat",
+            "straat",
+            "postcode",
+            "woonplaats",
+            "days",
+            "hoe_gevonden",
+            "media_toestemming",
+        ]
+        labels = {
+            "first_name": "Voornaam",
+            "last_name": "Achternaam",
+            "telnr_ouders": "Telefoonnummer ouders",
+            "straat": "Straat en huisnummer",
+            "hoe_gevonden": "Hoe heeft u DJO Amersfoort gevonden?",
+        }
+        widgets = {
+            "telnr_ouders": forms.TextInput(
+                attrs={"type": "tel", "autocomplete": "tel"}
+            ),
+            "straat": forms.TextInput(attrs={"autocomplete": "street-address"}),
+            "postcode": forms.TextInput(attrs={"autocomplete": "postal-code"}),
+            "woonplaats": forms.TextInput(attrs={"autocomplete": "address-level2"}),
+        }
+
+    def clean_gebdat(self):
+        gebdat = self.cleaned_data["gebdat"]
+        if not date(1900, 1, 1) <= gebdat <= date.today():
+            raise ValidationError("Vul een geldige geboortedatum in.")
+        return gebdat
 
 
 class StripcardForm(forms.ModelForm):
