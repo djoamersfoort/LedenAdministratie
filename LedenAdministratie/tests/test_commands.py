@@ -14,6 +14,9 @@ FAST_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 class SyncStripcardsCommandTests(TestCase):
     def setUp(self):
         self.type_member = MemberType.objects.create(slug="member", display_name="Lid")
+        self.type_stripcard = MemberType.objects.create(
+            slug="strippenkaart", display_name="Strippenkaart"
+        )
         self.member = Member.objects.create(
             first_name="Sync",
             last_name="Member",
@@ -27,6 +30,7 @@ class SyncStripcardsCommandTests(TestCase):
             email_ouders="parents@example.com",
             aanmeld_datum=date(2020, 1, 1),
         )
+        self.member.types.add(self.type_stripcard)
 
     @patch("requests.get")
     def test_sync_stripcards_updates_count(self, mock_get):
@@ -156,6 +160,25 @@ class SyncStripcardsCommandTests(TestCase):
 
         self.member.refresh_from_db()
         self.assertEqual(self.member.afmeld_datum, expiration_date)
+
+    def test_expired_stripcard_does_not_end_regular_member(self):
+        expiration_date = date.today() - timedelta(days=1)
+        self.member.types.clear()
+        self.member.types.add(self.type_member)
+        Stripcard.objects.create(
+            member=self.member,
+            issue_date=date(2020, 1, 1),
+            issued_by="Admin",
+            count=10,
+            used=10,
+            expiration_date=expiration_date,
+        )
+
+        call_command("sync_stripcards", stdout=StringIO())
+
+        self.assertFalse(Stripcard.objects.filter(member=self.member).exists())
+        self.member.refresh_from_db()
+        self.assertIsNone(self.member.afmeld_datum)
 
     @patch("requests.get")
     def test_sync_stripcards_api_error_handled_gracefully(self, mock_get):
