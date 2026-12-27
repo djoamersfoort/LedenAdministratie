@@ -68,8 +68,11 @@ class Command(BaseCommand):
 
         # Set member end date when no active stripcards remain
         for member, expiration_date in expired_members.values():
-            if not member.stripcards.filter(
-                expiration_date__gte=timezone.now().date()
-            ).exists():
+            if (
+                member.is_stripcard()
+                and not member.stripcards.filter(
+                    expiration_date__gte=timezone.now().date()
+                ).exists()
+            ):
                 member.afmeld_datum = expiration_date
                 member.save(update_fields=["afmeld_datum"])
