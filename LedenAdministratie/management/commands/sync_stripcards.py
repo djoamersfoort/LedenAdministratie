@@ -1,22 +1,34 @@
+from datetime import date
+
 import requests
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from LedenAdministratie.models import Stripcard, Note
+from LedenAdministratie.models import Member, Stripcard, Note
 
 
 class Command(BaseCommand):
     def handle(self, *args, **options):
         cards_to_delete: list[Stripcard] = []
+        expired_members: dict[int, tuple[Member, date]] = {}
         # Sync stripcard 'used' column with aanmelden app
         for stripcard in Stripcard.objects.all():
-            if stripcard.count == stripcard.used:
-                # This card is full -> skip
-                continue
-
             if timezone.now().date() > stripcard.expiration_date:
                 # This card has expired -> delete
                 cards_to_delete.append(stripcard)
+                member = stripcard.member
+                if member.pk not in expired_members:
+                    expired_members[member.pk] = (member, stripcard.expiration_date)
+                else:
+                    old_member, expiration_date = expired_members[member.pk]
+                    expired_members[member.pk] = (
+                        old_member,
+                        max(expiration_date, stripcard.expiration_date),
+                    )
+                continue
+
+            if stripcard.count == stripcard.used:
+                # This card is full -> skip
                 continue
 
             userid = f"idp-{stripcard.member.user.pk}"
@@ -47,9 +59,17 @@ class Command(BaseCommand):
                 self.style.SUCCESS(f"Deleting expired stripcard: {stripcard}")
             )
             Note.objects.create(
-                text=f"Deleting expired stripcard: {stripcard}",
+                text=f"Deleting expired stripcard: {stripcard}, slots used/total: {stripcard.count}/{stripcard.used}",
                 member=stripcard.member,
                 username="System",
                 done=True,
             )
             stripcard.delete()
+
+        # Set member end date when no active stripcards remain
+        for member, expiration_date in expired_members.values():
+            if not member.stripcards.filter(
+                expiration_date__gte=timezone.now().date()
+            ).exists():
+                member.afmeld_datum = expiration_date
+                member.save(update_fields=["afmeld_datum"])

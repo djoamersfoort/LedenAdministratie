@@ -69,13 +69,14 @@ class SyncStripcardsCommandTests(TestCase):
         self.assertEqual(card.used, 10)
 
     def test_sync_stripcards_expired_card_is_deleted_with_note(self):
+        expiration_date = date.today() - timedelta(days=1)
         card = Stripcard.objects.create(
             member=self.member,
             issue_date=date(2020, 1, 1),
             issued_by="Admin",
             count=10,
             used=3,
-            expiration_date=date.today() - timedelta(days=1),
+            expiration_date=expiration_date,
         )
 
         out = StringIO()
@@ -86,6 +87,75 @@ class SyncStripcardsCommandTests(TestCase):
         self.assertIsNotNone(note)
         self.assertIn("Deleting expired stripcard", note.text)
         self.assertTrue(note.done)
+        self.member.refresh_from_db()
+        self.assertEqual(self.member.afmeld_datum, expiration_date)
+
+    @patch("requests.get")
+    def test_expired_stripcard_does_not_end_member_with_active_slots(self, mock_get):
+        mock_response = MagicMock()
+        mock_response.json.return_value = {"count": 0}
+        mock_get.return_value = mock_response
+
+        Stripcard.objects.create(
+            member=self.member,
+            issue_date=date(2020, 1, 1),
+            issued_by="Admin",
+            count=10,
+            used=3,
+            expiration_date=date.today() - timedelta(days=1),
+        )
+        Stripcard.objects.create(
+            member=self.member,
+            issue_date=date.today(),
+            issued_by="Admin",
+            count=10,
+            used=0,
+            expiration_date=date.today() + timedelta(days=365),
+        )
+
+        call_command("sync_stripcards", stdout=StringIO())
+
+        self.member.refresh_from_db()
+        self.assertIsNone(self.member.afmeld_datum)
+
+    def test_expired_stripcard_does_not_end_member_with_non_expired_full_card(self):
+        Stripcard.objects.create(
+            member=self.member,
+            issue_date=date(2020, 1, 1),
+            issued_by="Admin",
+            count=10,
+            used=3,
+            expiration_date=date.today() - timedelta(days=1),
+        )
+        Stripcard.objects.create(
+            member=self.member,
+            issue_date=date.today(),
+            issued_by="Admin",
+            count=10,
+            used=10,
+            expiration_date=date.today() + timedelta(days=365),
+        )
+
+        call_command("sync_stripcards", stdout=StringIO())
+
+        self.member.refresh_from_db()
+        self.assertIsNone(self.member.afmeld_datum)
+
+    def test_expired_full_stripcard_ends_member(self):
+        expiration_date = date.today() - timedelta(days=1)
+        Stripcard.objects.create(
+            member=self.member,
+            issue_date=date(2020, 1, 1),
+            issued_by="Admin",
+            count=10,
+            used=10,
+            expiration_date=expiration_date,
+        )
+
+        call_command("sync_stripcards", stdout=StringIO())
+
+        self.member.refresh_from_db()
+        self.assertEqual(self.member.afmeld_datum, expiration_date)
 
     @patch("requests.get")
     def test_sync_stripcards_api_error_handled_gracefully(self, mock_get):
