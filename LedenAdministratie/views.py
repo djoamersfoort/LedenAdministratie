@@ -20,6 +20,7 @@ from django.http import (
 from django.template.loader import render_to_string
 from django.urls import reverse_lazy, reverse
 from django.utils import timezone
+from django.views.generic import TemplateView
 from django.views.generic.edit import (
     CreateView,
     UpdateView,
@@ -574,6 +575,46 @@ class SettingsView(OTPRequiredMixin, PermissionRequiredMixin, FormView):
             setting.value = form.cleaned_data[field]
             setting.save()
         return super().form_valid(form)
+
+
+class ContactView(FormView):
+    """Public contact form, doesn't require an account"""
+
+    form_class = forms.ContactForm
+    template_name = "contact/form.html"
+    success_url = reverse_lazy("contact_sent")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["recaptcha_site_key"] = getattr(settings, "RECAPTCHA_SITE_KEY", "")
+        return context
+
+    def form_valid(self, form):
+        if not self.send_message(form.cleaned_data):
+            form.add_error(
+                None,
+                "Uw bericht kon niet worden verzonden. Probeer het later nog eens, "
+                "of mail ons via info@djoamersfoort.nl.",
+            )
+            return self.form_invalid(form)
+        return super().form_valid(form)
+
+    @staticmethod
+    def send_message(data) -> bool:
+        name = f"{data['first_name']} {data['last_name']}"
+        message = EmailMessage()
+        message.from_email = settings.EMAIL_SENDER
+        message.to = [Utils.get_setting("contact_form_email") or settings.EMAIL_SENDER]
+        message.reply_to = [data["email"]]
+        message.subject = f"Contactformulier: {name}"
+        message.body = (
+            f"Naam: {name}\nE-mailadres: {data['email']}\n\n{data['message']}\n"
+        )
+        return Utils.send_email(message)
+
+
+class ContactSentView(TemplateView):
+    template_name = "contact/sent.html"
 
 
 class StripcardCreateView(OTPRequiredMixin, PermissionRequiredMixin, CreateView):

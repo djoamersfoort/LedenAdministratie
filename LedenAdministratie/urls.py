@@ -142,6 +142,8 @@ urlpatterns = [
     ),
     path("email/send/", views.EmailSendView.as_view(), name="email_send"),
     path("email/log/", views.EmailLogView.as_view(), name="email_log"),
+    path("contact/", views.ContactView.as_view(), name="contact"),
+    path("contact/verzonden/", views.ContactSentView.as_view(), name="contact_sent"),
     path("settings/", views.SettingsView.as_view(), name="settings"),
     path("api/v1/smoelenboek/", api.ApiV1Smoelenboek.as_view()),
     path(

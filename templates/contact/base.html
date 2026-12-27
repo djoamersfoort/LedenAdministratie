@@ -1,0 +1,15 @@
+{% load static %}
+<!doctype html>
+<html lang="nl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Contact - DJO Amersfoort</title>
+    <link rel="icon" href="{% static 'img/favicon.png' %}">
+    <link rel="stylesheet" href="{% static 'css/contact.css' %}">
+</head>
+<body>
+    <img class="logo" src="{% static 'img/djo-logo.png' %}" alt="De Jonge Onderzoekers Amersfoort">
+    {% block content %}{% endblock %}
+</body>
+</html>

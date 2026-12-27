@@ -77,6 +77,11 @@ Je krijgt dan 1 json hash terug met de details van die user:
   }
 ```
 
+## Contactformulier
+Op `/contact/` staat een openbaar contactformulier, waarvoor geen account nodig is. Berichten worden gemaild naar het adres dat bij 'Instellingen' is ingevuld (indien leeg: `EMAIL_SENDER`).
+
+Het formulier is tegen spam beveiligd met Google reCAPTCHA v3. Vul hiervoor `RECAPTCHA_SITE_KEY` en `RECAPTCHA_SECRET_KEY` in `settings.py` in. Zonder deze keys werkt het formulier alleen als `DEBUG` aan staat.
+
 ## Docker
 Van dit project wordt automatisch een docker container gebouwd. Deze is hier te vinden:
 

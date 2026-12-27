@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.utils.text import get_valid_filename
 from tinymce.widgets import TinyMCE
 
+from LedenAdministratie import recaptcha
 from LedenAdministratie.models import Member, MemberType, Note, Invoice, Stripcard
 from LedenAdministratie.invoice import INVOICE_TYPES
 
@@ -169,6 +170,55 @@ class SettingsForm(forms.Form):
         label="Locatie van DJO Welkom PDF",
         initial="https://",
     )
+    contact_form_email = forms.EmailField(
+        max_length=254,
+        required=False,
+        label="Ontvanger van berichten uit het contactformulier",
+        help_text=f"Indien leeg: {settings.EMAIL_SENDER}",
+    )
+
+
+class ContactForm(forms.Form):
+    first_name = forms.CharField(
+        max_length=40,
+        label="Voornaam",
+        widget=forms.TextInput(attrs={"autocomplete": "given-name"}),
+    )
+    last_name = forms.CharField(
+        max_length=100,
+        label="Achternaam",
+        widget=forms.TextInput(attrs={"autocomplete": "family-name"}),
+    )
+    email = forms.EmailField(
+        max_length=254,
+        label="Email adres",
+        widget=forms.EmailInput(attrs={"autocomplete": "email"}),
+    )
+    message = forms.CharField(
+        max_length=5000, label="Uw bericht", widget=forms.Textarea(attrs={"rows": 8})
+    )
+    consent = forms.BooleanField(
+        label="Ik stem ermee in dat DJO mijn ingediende informatie opslaat "
+        "zodat zij op mijn vraag kunnen reageren."
+    )
+    recaptcha = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    def clean_first_name(self):
+        # Used in the subject, which can't contain newlines
+        return " ".join(self.cleaned_data["first_name"].split())
+
+    def clean_last_name(self):
+        return " ".join(self.cleaned_data["last_name"].split())
+
+    def clean(self):
+        cleaned_data = super().clean()
+        # Only verify complete forms, a token can be verified just once
+        if not self.errors and not recaptcha.verify(cleaned_data["recaptcha"]):
+            raise ValidationError(
+                "We konden niet controleren of u een mens bent. Probeer het nog eens, "
+                "of mail ons via info@djoamersfoort.nl."
+            )
+        return cleaned_data
 
 
 class StripcardForm(forms.ModelForm):
