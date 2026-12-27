@@ -203,7 +203,6 @@ class PendingMemberTests(SignupTestCase):
             if name != "foto"
         }
         data["types"] = [member_type.pk for member_type in data["types"]]
-        data["geslacht"] = "v"
         for name in ("gebdat", "aanmeld_datum"):
             data[name] = data[name].strftime("%d-%m-%Y")
         data = {key: value for key, value in data.items() if value is not None}
@@ -252,9 +251,6 @@ class PendingMemberTests(SignupTestCase):
         self.assertContains(self.update(approve=""), "al een account")
         self.assertTrue(Member.objects.get().pending)
         self.assertEqual(mail.outbox, [])
-
-    def test_gender_has_to_be_chosen(self):
-        self.assertContains(self.update(geslacht=""), "Kies een geslacht")
 
     def test_approve_requires_permission(self):
         user = User.objects.create_user("user")

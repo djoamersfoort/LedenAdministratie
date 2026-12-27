@@ -1,85 +1,76 @@
-{% extends 'public/base.html' %}
+{% extends 'public/form.html' %}
 {% load static %}
 
 {% block title %}Lid worden{% endblock %}
 
-{% block content %}
+{% block heading %}
 <h1>Lid worden</h1>
 <p class="intro">Schrijf je in als lid van De Jonge Onderzoekers Amersfoort</p>
+{% endblock %}
 
-<div class="columns">
-    <form method="post" action="{% url 'signup' %}"{% if recaptcha_site_key %} data-recaptcha-key="{{ recaptcha_site_key }}" data-recaptcha-action="{{ form.recaptcha_action }}"{% endif %}>
-        {% csrf_token %}
-        {{ form.recaptcha }}
-        {{ form.non_field_errors }}
-
-        <div class="pair">
-            {% include 'public/field.html' with field=form.first_name %}
-            {% include 'public/field.html' with field=form.last_name %}
-        </div>
-        {% include 'public/field.html' with field=form.gebdat %}
-        {% include 'public/field.html' with field=form.email_address %}
-        {% include 'public/field.html' with field=form.email_ouders %}
-        {% include 'public/field.html' with field=form.telnr_ouders %}
-        {% include 'public/field.html' with field=form.straat %}
-        <div class="pair">
-            {% include 'public/field.html' with field=form.postcode %}
-            {% include 'public/field.html' with field=form.woonplaats %}
-        </div>
-
-        {% include 'public/field.html' with field=form.membership %}
-        {% include 'public/field.html' with field=form.days %}
-
-        <div class="price" aria-live="polite">
-            <p data-price="">Kies een lidmaatschap en het aantal dagen om de prijs te zien.</p>
-            {% for price in prices %}
-            <div data-price="{{ price.key }}" hidden>
-                <dl>
-                    {% for line in price.lines %}
-                    <dt>{{ line.description }}</dt><dd>€ {{ line.line_total|floatformat:2 }}</dd>
-                    {% endfor %}
-                    <dt class="total">Totaal</dt><dd class="total">€ {{ price.total|floatformat:2 }}</dd>
-                </dl>
-            </div>
-            {% endfor %}
-            <div class="notice">{% include 'public/price_notice.html' %}</div>
-        </div>
-
-        {% include 'public/field.html' with field=form.hoe_gevonden %}
-        {% include 'public/field.html' with field=form.remarks %}
-        {% include 'public/field.html' with field=form.media_toestemming %}
-
-        <label class="consent">{{ form.consent }} <span>{{ form.consent.label }} <span class="required">*</span></span></label>
-        {{ form.consent.errors }}
-
-        <button type="submit">Lid worden</button>
-    </form>
-
-    <aside>
-        <h2>Weet je het zeker?</h2>
-        <p>
-            Schrijf je pas in als je zeker weet dat je lid wilt worden. Hier inschrijven start het
-            facturatieproces!
-        </p>
-
-        <h2>Eerst een keer kijken?</h2>
-        <p>
-            Dat kan, en je mag meteen meedoen. Kom binnenlopen tijdens een opening op vrijdagavond
-            of zaterdagochtend en meld je even bij een begeleider.
-        </p>
-        <p><a href="https://www.djoamersfoort.nl/informatie/openingstijden/">Openingstijden</a></p>
-
-        <h2>Contributie</h2>
-        <p>
-            De contributie wordt jaarlijks bepaald. Word je op of na 1 maart lid, dan betaal je dit
-            jaar alleen voor de resterende hele maanden. Vanaf januari geldt de volledige contributie.
-        </p>
-        <p><a href="https://www.djoamersfoort.nl/informatie/huishoudelijk-reglement/">Huishoudelijk reglement</a></p>
-
-        <h2>Vragen?</h2>
-        <p>Neem gerust <a href="{% url 'contact' %}">contact</a> met ons op.</p>
-    </aside>
+{% block fields %}
+<div class="pair">
+    {% include 'public/field.html' with field=form.first_name %}
+    {% include 'public/field.html' with field=form.last_name %}
 </div>
+{% include 'public/field.html' with field=form.gebdat %}
+{% include 'public/field.html' with field=form.email_address %}
+{% include 'public/field.html' with field=form.email_ouders %}
+{% include 'public/field.html' with field=form.telnr_ouders %}
+{% include 'public/field.html' with field=form.straat %}
+<div class="pair">
+    {% include 'public/field.html' with field=form.postcode %}
+    {% include 'public/field.html' with field=form.woonplaats %}
+</div>
+
+{% include 'public/field.html' with field=form.membership %}
+{% include 'public/field.html' with field=form.days %}
+
+<div class="price" aria-live="polite">
+    <p data-price="">Kies een lidmaatschap en het aantal dagen om de prijs te zien.</p>
+    {% for price in prices %}
+    <div data-price="{{ price.key }}" hidden>
+        <dl>
+            {% for line in price.lines %}
+            <dt>{{ line.description }}</dt><dd>€ {{ line.line_total|floatformat:2 }}</dd>
+            {% endfor %}
+            <dt class="total">Totaal</dt><dd class="total">€ {{ price.total|floatformat:2 }}</dd>
+        </dl>
+    </div>
+    {% endfor %}
+    <div class="notice">{% include 'public/price_notice.html' %}</div>
+</div>
+
+{% include 'public/field.html' with field=form.hoe_gevonden %}
+{% include 'public/field.html' with field=form.remarks %}
+{% include 'public/field.html' with field=form.media_toestemming %}
+{% endblock %}
+
+{% block submit %}Lid worden{% endblock %}
+
+{% block aside %}
+<h2>Weet je het zeker?</h2>
+<p>
+    Schrijf je pas in als je zeker weet dat je lid wilt worden. Hier inschrijven start het
+    facturatieproces!
+</p>
+
+<h2>Eerst een keer kijken?</h2>
+<p>
+    Dat kan, en je mag meteen meedoen. Kom binnenlopen tijdens een opening op vrijdagavond
+    of zaterdagochtend en meld je even bij een begeleider.
+</p>
+<p><a href="https://www.djoamersfoort.nl/informatie/openingstijden/">Openingstijden</a></p>
+
+<h2>Contributie</h2>
+<p>
+    De contributie wordt jaarlijks bepaald. Word je op of na 1 maart lid, dan betaal je dit
+    jaar alleen voor de resterende hele maanden. Vanaf januari geldt de volledige contributie.
+</p>
+<p><a href="https://www.djoamersfoort.nl/informatie/huishoudelijk-reglement/">Huishoudelijk reglement</a></p>
+
+<h2>Vragen?</h2>
+<p>Neem gerust <a href="{% url 'contact' %}">contact</a> met ons op.</p>
 {% endblock %}
 
 {% block scripts %}

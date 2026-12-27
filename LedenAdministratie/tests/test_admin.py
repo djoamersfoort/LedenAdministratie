@@ -15,7 +15,6 @@ class MemberAdminTests(TestCase):
             first_name="Admin",
             last_name="Tester",
             gebdat="2000-01-01",
-            geslacht="m",
             email_address="admintester@example.com",
             straat="Straat 1",
             postcode="1234 AB",

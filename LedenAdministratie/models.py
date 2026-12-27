@@ -8,7 +8,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
 from django.core.validators import RegexValidator, EmailValidator
 from django.db import models
-from django.db.models import F
+from django.db.models import F, Q
 from django.utils import timezone
 
 
@@ -20,7 +20,17 @@ class MemberType(models.Model):
         return self.display_name
 
 
+class MemberQuerySet(models.QuerySet):
+    def active(self):
+        """The same rule as Member.is_active()"""
+        return self.filter(
+            Q(afmeld_datum__gt=date.today()) | Q(afmeld_datum=None), pending=False
+        )
+
+
 class Member(models.Model):
+    objects = MemberQuerySet.as_manager()
+
     class Meta:
         ordering = ["first_name", "last_name"]
         verbose_name_plural = "Leden"
@@ -153,13 +163,6 @@ class Member(models.Model):
     first_name = models.CharField(max_length=40)
     last_name = models.CharField(max_length=200)
     gebdat = models.DateField(verbose_name="Geboorte Datum")
-    geslacht = models.CharField(
-        max_length=1,
-        choices=(("m", "Man"), ("v", "Vrouw"), ("o", "Anders")),
-        blank=False,
-        null=False,
-        default="m",
-    )
     types = models.ManyToManyField(MemberType)
     email_address = models.EmailField(
         max_length=200, validators=[EmailValidator(message="E-mail adres is ongeldig")]

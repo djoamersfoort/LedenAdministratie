@@ -6,7 +6,6 @@ from typing import Optional
 
 from django.conf import settings
 from django.core.mail import EmailMessage
-from django.db.models import Q
 from django.template.loader import render_to_string
 from django.utils import timezone
 from weasyprint import HTML, CSS
@@ -133,28 +132,22 @@ class InvoiceTool:
             ]
         elif invoice_type in (InvoiceType.MARCH, InvoiceType.TWO_DAYS_MARCH):
             aanmeld_datum = member.aanmeld_datum if member else date.today()
-            amount_year = Decimal(Utils.get_setting("invoice_amount_year"))
             # Only charge whole remaining months, so not the month which already started
             months = aanmeld_datum.month - (1 if aanmeld_datum.day == 1 else 0)
             if months == 12:
                 # Nothing left to charge, 12x the monthly amount isn't exactly a year
-                correction = {"count": -1, "amount": amount_year}
+                correction = {"count": -1, "amount": defaults[0]["amount"]}
             else:
                 correction = {
                     "count": -months,
                     "amount": Decimal(Utils.get_setting("invoice_amount_month")),
                 }
-            defaults = [
-                {
-                    "description": f"Contributie {date.today().year} DJO Amersfoort",
-                    "count": 1,
-                    "amount": amount_year,
-                },
+            defaults.append(
                 {
                     "description": f"Correctie vanwege inschrijfdatum {aanmeld_datum.strftime('%d-%m-%Y')}",
                     **correction,
-                },
-            ]
+                }
+            )
         elif invoice_type == InvoiceType.STRIPCARD:
             defaults = [
                 {
@@ -213,31 +206,20 @@ class InvoiceTool:
             members = Member.objects.filter(types__slug="senior")
         elif invoice_type == InvoiceType.SPONSOR:
             members = Member.objects.filter(types__slug="sponsor")
-        elif invoice_type == InvoiceType.MARCH:
+        elif invoice_type in (InvoiceType.MARCH, InvoiceType.TWO_DAYS_MARCH):
             members = Member.objects.filter(
-                types__slug="member", aanmeld_datum__gt=date(date.today().year, 2, 28)
+                types__slug="member", aanmeld_datum__gte=date(date.today().year, 3, 1)
             )
         elif invoice_type == InvoiceType.STRIPCARD:
             members = Member.objects.filter(types__slug="strippenkaart")
-        elif invoice_type == InvoiceType.TWO_DAYS:
-            members = members.filter(days=2)
-        elif invoice_type == InvoiceType.TWO_DAYS_MARCH:
-            members = Member.objects.filter(
-                types__slug="member",
-                days=2,
-                aanmeld_datum__gte=date(date.today().year, 3, 1),
-            )
         elif invoice_type == InvoiceType.CUSTOM:
             members = Member.objects.all()
 
         # Only return active members
-        members = members.filter(
-            Q(afmeld_datum__gt=date.today()) | Q(afmeld_datum=None), pending=False
-        )
-        if invoice_type not in (InvoiceType.TWO_DAYS, InvoiceType.TWO_DAYS_MARCH):
-            members = members.exclude(days=2)
-
-        return members
+        members = members.active()
+        if invoice_type in (InvoiceType.TWO_DAYS, InvoiceType.TWO_DAYS_MARCH):
+            return members.filter(days=2)
+        return members.exclude(days=2)
 
     @staticmethod
     def create_email(

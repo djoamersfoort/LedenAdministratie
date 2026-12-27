@@ -35,7 +35,6 @@ class InvoiceToolTests(TestCase):
             "first_name": "Test",
             "last_name": "Lid",
             "gebdat": date(2005, 1, 1),
-            "geslacht": "m",
             "email_address": "test@example.com",
             "straat": "Straat 1",
             "postcode": "1234 AB",
@@ -122,6 +121,22 @@ class InvoiceToolTests(TestCase):
             [line.line_total for line in lines],
             [Decimal("120.00"), Decimal("-50.00"), Decimal("35.00")],
         )
+
+    def test_leap_day_is_before_march(self):
+        for days, before, after in (
+            (1, InvoiceType.STANDARD, InvoiceType.MARCH),
+            (2, InvoiceType.TWO_DAYS, InvoiceType.TWO_DAYS_MARCH),
+        ):
+            member = self.create_member(
+                email_address=f"leap{days}@example.com",
+                aanmeld_datum=date(2028, 2, 29),
+                days=days,
+            )
+            member.types.add(self.type_member)
+            with patch("LedenAdministratie.invoice.date", wraps=date) as mock_date:
+                mock_date.today.return_value = date(2028, 6, 1)
+                self.assertIn(member, InvoiceTool.get_members_invoice_type(before))
+                self.assertNotIn(member, InvoiceTool.get_members_invoice_type(after))
 
     def test_two_day_members_are_split_by_start_date(self):
         year = date.today().year

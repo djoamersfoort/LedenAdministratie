@@ -121,7 +121,7 @@ OAUTH2_PROVIDER = {
 }
 SMOELENBOEK_API_ALLOWED_CLIENTS = []
 
-# reCAPTCHA v3 keys for the contact form, required if DEBUG is off
+# reCAPTCHA v3 keys for the contact and sign-up forms, required if DEBUG is off
 RECAPTCHA_SITE_KEY = ''
 RECAPTCHA_SECRET_KEY = ''
 

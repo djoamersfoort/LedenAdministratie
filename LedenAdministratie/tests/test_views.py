@@ -70,7 +70,6 @@ class ViewTestCase(TestCase):
             first_name="View",
             last_name="Tester",
             gebdat=date(2005, 1, 1),
-            geslacht="m",
             email_address="viewtester@example.com",
             straat="Straat 1",
             postcode="1234 AB",

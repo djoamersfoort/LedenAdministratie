@@ -21,7 +21,6 @@ class SyncStripcardsCommandTests(TestCase):
             first_name="Sync",
             last_name="Member",
             gebdat=date(2005, 1, 1),
-            geslacht="m",
             email_address="sync@example.com",
             straat="Straat 1",
             postcode="1234 AB",

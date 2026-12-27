@@ -104,7 +104,7 @@ textarea {
     font-weight: normal;
 }
 
-.consent input {
+.consent input, fieldset input {
     flex: none;
     width: 1.15rem;
     height: 1.15rem;
@@ -183,14 +183,6 @@ fieldset label {
     margin: 0;
     padding: .25rem 0;
     font-weight: normal;
-}
-
-fieldset input {
-    flex: none;
-    width: 1.15rem;
-    height: 1.15rem;
-    margin: .2rem 0 0;
-    accent-color: var(--brand);
 }
 
 fieldset .errorlist {

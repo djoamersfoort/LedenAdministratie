@@ -10,7 +10,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.core.mail import EmailMessage
 from django.db import transaction
-from django.db.models import Q, F
+from django.db.models import F
 from django.forms import formset_factory
 from django.http import (
     FileResponse,
@@ -22,7 +22,6 @@ from django.http import (
 from django.template.loader import render_to_string
 from django.urls import reverse_lazy, reverse
 from django.utils import timezone
-from django.views.generic import TemplateView
 from django.views.generic.edit import (
     CreateView,
     UpdateView,
@@ -85,9 +84,7 @@ class MemberListView(OTPRequiredMixin, PermissionRequiredMixin, ListView):
     required_permission = "LedenAdministratie.view_member"
 
     def get_queryset(self):
-        queryset = Member.objects.filter(
-            Q(afmeld_datum__gt=date.today()) | Q(afmeld_datum=None), pending=False
-        ).defer("foto", "thumbnail")
+        queryset = Member.objects.active().defer("foto", "thumbnail")
         filter_slug = self.kwargs.get("filter_slug", "")
 
         if filter_slug == "inactive":
@@ -116,6 +113,7 @@ class TriageView(OTPRequiredMixin, PermissionRequiredMixin, ListView):
         return (
             Member.objects.filter(pending=True)
             .order_by("aanmeld_datum", "pk")
+            .prefetch_related("types")
             .defer("foto", "thumbnail")
         )
 
@@ -460,9 +458,7 @@ class ExportView(OTPRequiredMixin, PermissionRequiredMixin, FormView):
         if form.cleaned_data["filter_slug"]:
             filter_slug = form.cleaned_data["filter_slug"].slug
 
-        members = Member.objects.filter(
-            Q(afmeld_datum__gt=timezone.now()) | Q(afmeld_datum=None), pending=False
-        )
+        members = Member.objects.active()
         if filter_slug != "all":
             members = members.filter(types__slug=filter_slug)
 
@@ -477,7 +473,6 @@ class ExportView(OTPRequiredMixin, PermissionRequiredMixin, FormView):
                 "Achternaam",
                 "Geb. Datum",
                 "Leeftijd",
-                "Geslacht",
                 "E-mail",
                 "Straat",
                 "Postcode",
@@ -495,7 +490,6 @@ class ExportView(OTPRequiredMixin, PermissionRequiredMixin, FormView):
                     member.last_name,
                     member.gebdat,
                     member.age,
-                    member.geslacht,
                     member.email_address,
                     member.straat,
                     member.postcode,
@@ -561,9 +555,7 @@ class EmailSendView(OTPRequiredMixin, PermissionRequiredMixin, FormView):
             self.send_email(form, [self.request.user.email])
             self.send_notification(form, [str(self.request.user.id)])
 
-        recipients = Member.objects.filter(
-            Q(afmeld_datum__gt=date.today()) | Q(afmeld_datum=None), pending=False
-        ).defer("foto", "thumbnail")
+        recipients = Member.objects.active().defer("foto", "thumbnail")
         to_user_list = []
         for recipient in recipients:
             to_list = []
@@ -668,10 +660,6 @@ class ContactView(PublicFormMixin, FormView):
         return Utils.send_email(message)
 
 
-class ContactSentView(TemplateView):
-    template_name = "public/contact_sent.html"
-
-
 class SignupView(PublicFormMixin, CreateView):
     """Registers a pending member, which has to be accepted by the board"""
 
@@ -707,17 +695,16 @@ class SignupView(PublicFormMixin, CreateView):
 
         form.instance.pending = True
         form.instance.aanmeld_datum = date.today()
-        form.instance.geslacht = ""
         with transaction.atomic():
             response = super().form_valid(form)
-            self.object.types.set([MemberType.objects.get(slug=data["membership"])])
+            self.object.types.add(MemberType.objects.get(slug=data["membership"]))
             self.object.notes.create(username="Website", text=text, done=True)
 
-        self.send_notification(form, text)
+        self.send_notification(text)
         self.send_confirmation(lines, price)
         return response
 
-    def send_notification(self, form, text):
+    def send_notification(self, text):
         member = self.object
         url = self.request.build_absolute_uri(
             reverse("lid_edit", kwargs={"pk": member.pk})
@@ -727,7 +714,7 @@ class SignupView(PublicFormMixin, CreateView):
         message.body = (
             f"{member.full_name} heeft zich aangemeld als lid.\n\n"
             f"Soort lidmaatschap: {member.get_types_display()}\n"
-            f"Aantal dagen: {form.cleaned_data['days']}\n"
+            f"Aantal dagen: {member.days}\n"
             f"{text}\n\n"
             f"Bekijk de aanmelding: {url}\n"
         )
@@ -744,10 +731,6 @@ class SignupView(PublicFormMixin, CreateView):
         )
         message.content_subtype = "html"
         Utils.send_email(message)
-
-
-class SignupSentView(TemplateView):
-    template_name = "public/signup_sent.html"
 
 
 class StripcardCreateView(OTPRequiredMixin, PermissionRequiredMixin, CreateView):

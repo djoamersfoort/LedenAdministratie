@@ -35,14 +35,6 @@ class MemberForm(forms.ModelForm):
         # pylint: disable-next=modelform-uses-exclude
         exclude = ["thumbnail", "user", "pending"]
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        if not self.instance.geslacht:
-            # Not asked when signing up. Don't silently select the first option
-            field = self.fields["geslacht"]
-            field.choices = [("", "Maak een keuze"), *field.choices]
-            field.error_messages["required"] = "Kies een geslacht"
-
     def save(self, commit=True):
         if "foto" in self.changed_data:
             data = self.cleaned_data["foto"]
@@ -320,9 +312,7 @@ class SignupForm(PublicForm, forms.ModelForm):
             "hoe_gevonden": "Hoe heeft u DJO Amersfoort gevonden?",
         }
         widgets = {
-            "telnr_ouders": forms.TextInput(
-                attrs={"type": "tel", "autocomplete": "tel"}
-            ),
+            "telnr_ouders": forms.TelInput(attrs={"autocomplete": "tel"}),
             "straat": forms.TextInput(attrs={"autocomplete": "street-address"}),
             "postcode": forms.TextInput(attrs={"autocomplete": "postal-code"}),
             "woonplaats": forms.TextInput(attrs={"autocomplete": "address-level2"}),

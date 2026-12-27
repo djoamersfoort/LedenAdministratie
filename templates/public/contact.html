@@ -1,70 +1,46 @@
-{% extends 'public/base.html' %}
+{% extends 'public/form.html' %}
 {% load static %}
 
 {% block title %}Contact{% endblock %}
 
-{% block content %}
+{% block heading %}
 <h1>Contact</h1>
 <p class="intro">Stel een vraag of laat een reactie achter</p>
+{% endblock %}
 
-<div class="columns">
-    <form method="post" action="{% url 'contact' %}"{% if recaptcha_site_key %} data-recaptcha-key="{{ recaptcha_site_key }}" data-recaptcha-action="{{ form.recaptcha_action }}"{% endif %}>
-        {% csrf_token %}
-        {{ form.recaptcha }}
-        {{ form.non_field_errors }}
-
-        <div class="pair">
-            <div>
-                <label for="{{ form.first_name.id_for_label }}">{{ form.first_name.label }} <span class="required">*</span></label>
-                {{ form.first_name }}
-                {{ form.first_name.errors }}
-            </div>
-            <div>
-                <label for="{{ form.last_name.id_for_label }}">{{ form.last_name.label }} <span class="required">*</span></label>
-                {{ form.last_name }}
-                {{ form.last_name.errors }}
-            </div>
-        </div>
-
-        <label for="{{ form.email.id_for_label }}">{{ form.email.label }} <span class="required">*</span></label>
-        {{ form.email }}
-        {{ form.email.errors }}
-
-        <label for="{{ form.message.id_for_label }}">{{ form.message.label }} <span class="required">*</span></label>
-        {{ form.message }}
-        {{ form.message.errors }}
-
-        <label class="consent">{{ form.consent }} <span>{{ form.consent.label }} <span class="required">*</span></span></label>
-        {{ form.consent.errors }}
-
-        <button type="submit">Verzenden</button>
-    </form>
-
-    <aside>
-        <img src="{% static 'img/djo-entrance.jpg' %}" width="800" height="602" alt="De ingang van DJO: een blauwe deur">
-
-        <h2>Ons adres</h2>
-        <p>
-            Nijverheidsweg-Noord 77<br>
-            3812 PK Amersfoort
-        </p>
-        <p>De kleine blauwe deur aan de zijkant is de ingang.</p>
-
-        <h2>Parkeren</h2>
-        <p>
-            Parkeren kan aan de achterzijde van het gebouw. Gelieve achteraan te beginnen met
-            parkeren. In verband met ruimte laten voor laden en lossen van vrachtwagens, gelieve
-            niet aan de voorzijde voor de winkel te parkeren (ook 's avonds).
-        </p>
-
-        <h2>Gegevens</h2>
-        <dl>
-            <dt>Telefoon</dt><dd><a href="tel:+31613689550">06 - 13689550</a></dd>
-            <dt>E-mail</dt><dd><a href="mailto:info@djoamersfoort.nl">info@djoamersfoort.nl</a></dd>
-            <dt>RSIN</dt><dd>815547018</dd>
-            <dt>KVK</dt><dd>41188622</dd>
-        </dl>
-    </aside>
+{% block fields %}
+<div class="pair">
+    {% include 'public/field.html' with field=form.first_name %}
+    {% include 'public/field.html' with field=form.last_name %}
 </div>
+{% include 'public/field.html' with field=form.email %}
+{% include 'public/field.html' with field=form.message %}
+{% endblock %}
 
+{% block submit %}Verzenden{% endblock %}
+
+{% block aside %}
+<img src="{% static 'img/djo-entrance.jpg' %}" width="800" height="602" alt="De ingang van DJO: een blauwe deur">
+
+<h2>Ons adres</h2>
+<p>
+    Nijverheidsweg-Noord 77<br>
+    3812 PK Amersfoort
+</p>
+<p>De kleine blauwe deur aan de zijkant is de ingang.</p>
+
+<h2>Parkeren</h2>
+<p>
+    Parkeren kan aan de achterzijde van het gebouw. Gelieve achteraan te beginnen met
+    parkeren. In verband met ruimte laten voor laden en lossen van vrachtwagens, gelieve
+    niet aan de voorzijde voor de winkel te parkeren (ook 's avonds).
+</p>
+
+<h2>Gegevens</h2>
+<dl>
+    <dt>Telefoon</dt><dd><a href="tel:+31613689550">06 - 13689550</a></dd>
+    <dt>E-mail</dt><dd><a href="mailto:info@djoamersfoort.nl">info@djoamersfoort.nl</a></dd>
+    <dt>RSIN</dt><dd>815547018</dd>
+    <dt>KVK</dt><dd>41188622</dd>
+</dl>
 {% endblock %}
