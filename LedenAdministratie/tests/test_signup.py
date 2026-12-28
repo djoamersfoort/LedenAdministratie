@@ -216,7 +216,12 @@ class PendingMemberTests(SignupTestCase):
     @patch("LedenAdministratie.views.requests.get")
     def test_approve(self, get):
         get.return_value.ok = True
+        get.return_value.status_code = 200
         get.return_value.content = b"pdf"
+        get.side_effect = (
+            lambda *args, **kwargs: self.assertTrue(Member.objects.get().pending)
+            or get.return_value
+        )
         response = self.update(approve="", first_name="Nienke")
         self.assertEqual(response.url, reverse("members"))
 
@@ -234,8 +239,32 @@ class PendingMemberTests(SignupTestCase):
 
     @patch("LedenAdministratie.views.requests.get", side_effect=requests.Timeout)
     def test_approve_without_welcome_pdf(self, _get):
-        self.assertEqual(self.update(approve="").status_code, 302)
-        self.assertFalse(Member.objects.get().pending)
+        response = self.update(approve="", first_name="Nienke")
+        self.assert_welcome_error(response)
+
+    @patch("LedenAdministratie.views.requests.get")
+    def test_approve_with_non_200_welcome_pdf(self, get):
+        get.return_value.status_code = 503
+
+        response = self.update(approve="", first_name="Nienke")
+        self.assert_welcome_error(response)
+
+    @patch("LedenAdministratie.views.Utils.send_email", return_value=False)
+    @patch("LedenAdministratie.views.requests.get")
+    def test_approve_when_welcome_email_fails(self, get, _send_email):
+        get.return_value.status_code = 200
+        get.return_value.content = b"pdf"
+
+        response = self.update(approve="", first_name="Nienke")
+        self.assert_welcome_error(response)
+
+    def assert_welcome_error(self, response):
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "De welkomstmail kon niet worden verzonden.")
+        member = Member.objects.get()
+        self.assertTrue(member.pending)
+        self.assertIsNone(member.user)
+        self.assertEqual(member.first_name, "Nina")
 
     def test_save_keeps_pending(self):
         response = self.update(first_name="Nienke")

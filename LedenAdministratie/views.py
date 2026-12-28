@@ -139,10 +139,12 @@ def send_welcome_email(member: Member):
         response = requests.get(Utils.get_setting("welcome_pdf_location"), timeout=10)
     except requests.RequestException as ex:
         print(f"Welkomstmail niet verstuurd, fout bij ophalen van PDF: {ex}")
-        return
-    if response.ok:
-        message.attach("Welkom bij DJO Amersfoort.pdf", response.content)
-        Utils.send_email(message)
+        return False
+    if response.status_code != 200:
+        return False
+
+    message.attach("Welkom bij DJO Amersfoort.pdf", response.content)
+    return Utils.send_email(message)
 
 
 class MemberUpdateView(OTPRequiredMixin, PermissionRequiredMixin, UpdateView):
@@ -175,12 +177,16 @@ class MemberUpdateView(OTPRequiredMixin, PermissionRequiredMixin, UpdateView):
                     "of heractiveer het bestaande lid en verwijder deze aanmelding.",
                 )
                 return self.form_invalid(form)
+            if not send_welcome_email(form.instance):
+                form.add_error(
+                    None,
+                    "De welkomstmail kon niet worden verzonden. Controleer de PDF- en "
+                    "e-mailinstellingen. De aanmelding blijft in afwachting.",
+                )
+                return self.form_invalid(form)
             form.instance.pending = False
 
-        response = super().form_valid(form)
-        if approve:
-            send_welcome_email(self.object)
-        return response
+        return super().form_valid(form)
 
     def get_success_url(self):
         return reverse("triage" if self.object.pending else "members")
