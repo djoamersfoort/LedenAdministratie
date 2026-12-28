@@ -5,10 +5,12 @@ from io import BytesIO
 import filetype
 import requests
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.core.mail import EmailMessage
-from django.db.models import Q, F
+from django.db import transaction
+from django.db.models import F
 from django.forms import formset_factory
 from django.http import (
     FileResponse,
@@ -82,13 +84,13 @@ class MemberListView(OTPRequiredMixin, PermissionRequiredMixin, ListView):
     required_permission = "LedenAdministratie.view_member"
 
     def get_queryset(self):
-        queryset = Member.objects.filter(
-            Q(afmeld_datum__gt=date.today()) | Q(afmeld_datum=None)
-        ).defer("foto", "thumbnail")
+        queryset = Member.objects.active().defer("foto", "thumbnail")
         filter_slug = self.kwargs.get("filter_slug", "")
 
         if filter_slug == "inactive":
-            queryset = Member.objects.filter(afmeld_datum__lte=date.today())
+            queryset = Member.objects.filter(
+                afmeld_datum__lte=date.today(), pending=False
+            )
         elif filter_slug != "":
             queryset = queryset.filter(types__slug=filter_slug)
 
@@ -99,6 +101,50 @@ class MemberListView(OTPRequiredMixin, PermissionRequiredMixin, ListView):
         }
 
         return queryset
+
+
+class TriageView(OTPRequiredMixin, PermissionRequiredMixin, ListView):
+    """Members who signed up through the public form and aren't accepted yet"""
+
+    template_name = "triage.html"
+    required_permission = "LedenAdministratie.view_member"
+
+    def get_queryset(self):
+        return (
+            Member.objects.filter(pending=True)
+            .order_by("aanmeld_datum", "pk")
+            .prefetch_related("types")
+            .defer("foto", "thumbnail")
+        )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["types"] = MemberType.objects.all()
+        context["filter_slug"] = "triage"
+        return context
+
+
+def send_welcome_email(member: Member):
+    """Send 'welcome' e-mail to new member + parents"""
+    message = EmailMessage()
+    message.to = [*member.email_ouders.split(","), member.email_address]
+    message.subject = "Welkom bij DJO Amersfoort!"
+    message.from_email = settings.EMAIL_SENDER
+    message.body = render_to_string(
+        "emails/welcome_email.html", context={"member": member}
+    )
+    message.content_subtype = "html"
+
+    try:
+        response = requests.get(Utils.get_setting("welcome_pdf_location"), timeout=10)
+    except requests.RequestException as ex:
+        print(f"Welkomstmail niet verstuurd, fout bij ophalen van PDF: {ex}")
+        return False
+    if response.status_code != 200:
+        return False
+
+    message.attach("Welkom bij DJO Amersfoort.pdf", response.content)
+    return Utils.send_email(message)
 
 
 class MemberUpdateView(OTPRequiredMixin, PermissionRequiredMixin, UpdateView):
@@ -115,12 +161,35 @@ class MemberUpdateView(OTPRequiredMixin, PermissionRequiredMixin, UpdateView):
         if not self.request.user.has_perm("LedenAdministratie.change_member"):
             for _, field in form.fields.items():
                 field.widget.attrs["disabled"] = True
-        if not self.request.user.is_superuser:
+        # Pending members don't have an account yet which could be taken over
+        if not self.request.user.is_superuser and not self.object.pending:
             form.fields["email_address"].disabled = True
         return form
 
+    def form_valid(self, form):
+        approve = "approve" in self.request.POST and form.instance.pending
+        if approve:
+            username = form.cleaned_data["email_address"].lower()
+            if get_user_model().objects.filter(username=username).exists():
+                form.add_error(
+                    "email_address",
+                    "Er bestaat al een account met dit e-mailadres. Pas het adres aan, "
+                    "of heractiveer het bestaande lid en verwijder deze aanmelding.",
+                )
+                return self.form_invalid(form)
+            if not send_welcome_email(form.instance):
+                form.add_error(
+                    None,
+                    "De welkomstmail kon niet worden verzonden. Controleer de PDF- en "
+                    "e-mailinstellingen. De aanmelding blijft in afwachting.",
+                )
+                return self.form_invalid(form)
+            form.instance.pending = False
+
+        return super().form_valid(form)
+
     def get_success_url(self):
-        return reverse("members")
+        return reverse("triage" if self.object.pending else "members")
 
 
 class MemberCreateView(OTPRequiredMixin, PermissionRequiredMixin, CreateView):
@@ -135,34 +204,19 @@ class MemberCreateView(OTPRequiredMixin, PermissionRequiredMixin, CreateView):
         # Save form first
         redirect = super().form_valid(form)
 
-        # Send 'welcome' e-mail to new member + parents
-        recipients = form.cleaned_data["email_ouders"].split(",")
-        recipients.append(form.cleaned_data["email_address"])
-
-        message = EmailMessage()
-        message.to = recipients
-        message.subject = "Welkom bij DJO Amersfoort!"
-        message.from_email = settings.EMAIL_SENDER
-        message.body = render_to_string(
-            "emails/welcome_email.html", context={"member": form.instance}
-        )
-        message.content_subtype = "html"
-
-        response = requests.get(Utils.get_setting("welcome_pdf_location"), timeout=10)
-        if response.ok:
-            message.attach("Welkom bij DJO Amersfoort.pdf", response.content)
-            Utils.send_email(message)
-
+        send_welcome_email(self.object)
         return redirect
 
 
 class MemberDeleteView(OTPRequiredMixin, PermissionRequiredMixin, DeleteView):
     model = Member
-    success_url = reverse_lazy("members")
     template_name = "delete_member.html"
     fields = ["fist_name", "last_name"]
     extra_context = {"types": MemberType.objects.all()}
     required_permission = "LedenAdministratie.delete_member"
+
+    def get_success_url(self):
+        return reverse("triage" if self.object.pending else "members")
 
 
 class MemberAddNoteView(OTPRequiredMixin, PermissionRequiredMixin, CreateView):
@@ -410,9 +464,7 @@ class ExportView(OTPRequiredMixin, PermissionRequiredMixin, FormView):
         if form.cleaned_data["filter_slug"]:
             filter_slug = form.cleaned_data["filter_slug"].slug
 
-        members = Member.objects.filter(
-            Q(afmeld_datum__gt=timezone.now()) | Q(afmeld_datum=None)
-        )
+        members = Member.objects.active()
         if filter_slug != "all":
             members = members.filter(types__slug=filter_slug)
 
@@ -427,7 +479,6 @@ class ExportView(OTPRequiredMixin, PermissionRequiredMixin, FormView):
                 "Achternaam",
                 "Geb. Datum",
                 "Leeftijd",
-                "Geslacht",
                 "E-mail",
                 "Straat",
                 "Postcode",
@@ -445,7 +496,6 @@ class ExportView(OTPRequiredMixin, PermissionRequiredMixin, FormView):
                     member.last_name,
                     member.gebdat,
                     member.age,
-                    member.geslacht,
                     member.email_address,
                     member.straat,
                     member.postcode,
@@ -511,9 +561,7 @@ class EmailSendView(OTPRequiredMixin, PermissionRequiredMixin, FormView):
             self.send_email(form, [self.request.user.email])
             self.send_notification(form, [str(self.request.user.id)])
 
-        recipients = Member.objects.filter(
-            Q(afmeld_datum__gt=date.today()) | Q(afmeld_datum=None)
-        ).defer("foto", "thumbnail")
+        recipients = Member.objects.active().defer("foto", "thumbnail")
         to_user_list = []
         for recipient in recipients:
             to_list = []
@@ -574,6 +622,121 @@ class SettingsView(OTPRequiredMixin, PermissionRequiredMixin, FormView):
             setting.value = form.cleaned_data[field]
             setting.save()
         return super().form_valid(form)
+
+
+class PublicFormMixin:
+    """Forms which can be used without an account, protected by reCAPTCHA"""
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["recaptcha_site_key"] = getattr(settings, "RECAPTCHA_SITE_KEY", "")
+        return context
+
+    @staticmethod
+    def create_message() -> EmailMessage:
+        message = EmailMessage()
+        message.from_email = settings.EMAIL_SENDER
+        message.to = [Utils.get_setting("contact_form_email") or settings.EMAIL_SENDER]
+        return message
+
+
+class ContactView(PublicFormMixin, FormView):
+    form_class = forms.ContactForm
+    template_name = "public/contact.html"
+    success_url = reverse_lazy("contact_sent")
+
+    def form_valid(self, form):
+        if not self.send_message(form.cleaned_data):
+            form.add_error(
+                None,
+                "Uw bericht kon niet worden verzonden. Probeer het later nog eens, "
+                "of mail ons via info@djoamersfoort.nl.",
+            )
+            return self.form_invalid(form)
+        return super().form_valid(form)
+
+    def send_message(self, data) -> bool:
+        name = f"{data['first_name']} {data['last_name']}"
+        message = self.create_message()
+        message.reply_to = [data["email"]]
+        message.subject = f"Contactformulier: {name}"
+        message.body = (
+            f"Naam: {name}\nE-mailadres: {data['email']}\n\n{data['message']}\n"
+        )
+        return Utils.send_email(message)
+
+
+class SignupView(PublicFormMixin, CreateView):
+    """Registers a pending member, which has to be accepted by the board"""
+
+    form_class = forms.SignupForm
+    template_name = "public/signup.html"
+    success_url = reverse_lazy("signup_sent")
+    initial = {"days": None, "media_toestemming": None}
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        fields = context["form"].fields
+        context["prices"] = []
+        for membership, _ in fields["membership"].choices:
+            for days, _ in fields["days"].choices:
+                lines = InvoiceTool.get_signup_lines(membership, days)
+                context["prices"].append(
+                    {
+                        "key": f"{membership}-{days}",
+                        "lines": lines,
+                        "total": InvoiceTool.calculate_grand_total(lines),
+                    }
+                )
+        return context
+
+    def form_valid(self, form):
+        data = form.cleaned_data
+        lines = InvoiceTool.get_signup_lines(data["membership"], data["days"])
+        price = InvoiceTool.calculate_grand_total(lines)
+        # The amounts can change, so keep the price that was shown
+        text = f"Aangemeld via de website. Getoonde prijs: € {price:.2f}"
+        if data["remarks"]:
+            text += f"\n\nOpmerkingen: {data['remarks']}"
+
+        form.instance.pending = True
+        form.instance.aanmeld_datum = date.today()
+        with transaction.atomic():
+            response = super().form_valid(form)
+            self.object.types.add(MemberType.objects.get(slug=data["membership"]))
+            self.object.notes.create(username="Website", text=text, done=True)
+
+        self.send_notification(text)
+        self.send_confirmation(lines, price)
+        return response
+
+    def send_notification(self, text):
+        member = self.object
+        url = self.request.build_absolute_uri(
+            reverse("lid_edit", kwargs={"pk": member.pk})
+        )
+        message = self.create_message()
+        message.subject = f"Nieuwe aanmelding: {member.full_name}"
+        message.body = (
+            f"{member.full_name} heeft zich aangemeld als lid.\n\n"
+            f"Soort lidmaatschap: {member.get_types_display()}\n"
+            f"Aantal dagen: {member.days}\n"
+            f"{text}\n\n"
+            f"Bekijk de aanmelding: {url}\n"
+        )
+        Utils.send_email(message)
+
+    def send_confirmation(self, lines, price):
+        message = EmailMessage()
+        message.from_email = settings.EMAIL_SENDER
+        message.to = [self.object.email_ouders]
+        message.subject = "Bevestiging van aanmelding bij DJO Amersfoort"
+        message.body = render_to_string(
+            "emails/signup_confirmation.html",
+            context={"member": self.object, "lines": lines, "price": price},
+        )
+        message.content_subtype = "html"
+        Utils.send_email(message)
 
 
 class StripcardCreateView(OTPRequiredMixin, PermissionRequiredMixin, CreateView):

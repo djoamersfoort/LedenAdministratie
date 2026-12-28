@@ -8,7 +8,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
 from django.core.validators import RegexValidator, EmailValidator
 from django.db import models
-from django.db.models import F
+from django.db.models import F, Q
 from django.utils import timezone
 
 
@@ -20,7 +20,17 @@ class MemberType(models.Model):
         return self.display_name
 
 
+class MemberQuerySet(models.QuerySet):
+    def active(self):
+        """The same rule as Member.is_active()"""
+        return self.filter(
+            Q(afmeld_datum__gt=date.today()) | Q(afmeld_datum=None), pending=False
+        )
+
+
 class Member(models.Model):
+    objects = MemberQuerySet.as_manager()
+
     class Meta:
         ordering = ["first_name", "last_name"]
         verbose_name_plural = "Leden"
@@ -52,7 +62,8 @@ class Member(models.Model):
             except Exception as e:  # pylint: disable=broad-exception-caught
                 print(f"Warning: thumbnail creation failed: {e}")
 
-        if self.user is None:
+        # Pending members don't get a User, so they can't log in
+        if self.user is None and not self.pending:
             # Create new linked User
             self.user = get_user_model()()
             # Can't set an 'unusable_password' here, because it disables password resets
@@ -66,6 +77,9 @@ class Member(models.Model):
             using=using,
             update_fields=update_fields,
         )
+
+        if self.user is None:
+            return
 
         # Update user fields
         self.user.first_name = self.first_name
@@ -136,6 +150,8 @@ class Member(models.Model):
         return "member" in slugs
 
     def is_active(self) -> bool:
+        if self.pending:
+            return False
         return self.afmeld_datum is None or self.afmeld_datum > timezone.now().date()
 
     def __str__(self) -> str:
@@ -147,13 +163,6 @@ class Member(models.Model):
     first_name = models.CharField(max_length=40)
     last_name = models.CharField(max_length=200)
     gebdat = models.DateField(verbose_name="Geboorte Datum")
-    geslacht = models.CharField(
-        max_length=1,
-        choices=(("m", "Man"), ("v", "Vrouw"), ("o", "Anders")),
-        blank=False,
-        null=False,
-        default="m",
-    )
     types = models.ManyToManyField(MemberType)
     email_address = models.EmailField(
         max_length=200, validators=[EmailValidator(message="E-mail adres is ongeldig")]
@@ -193,6 +202,8 @@ class Member(models.Model):
     revbank_account = models.CharField(
         max_length=255, blank=True, null=False, default=""
     )
+    # Signed up through the public form, but not accepted yet
+    pending = models.BooleanField(default=False, verbose_name="Nog te beoordelen")
     age = property(_calculate_age)
 
 

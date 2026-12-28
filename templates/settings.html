@@ -44,6 +44,11 @@
                     <div class="col-10">
                         <label for="id_welcome_pdf_location">{{form.welcome_pdf_location.label}}</label>
                         {{ form.welcome_pdf_location|add_class:'form-control' }}
+
+                        <label for="id_contact_form_email">{{form.contact_form_email.label}}</label>
+                        {{ form.contact_form_email|add_class:'form-control' }}
+                        <small id="id_contact_form_email_helptext" class="form-text text-muted">{{ form.contact_form_email.help_text }}</small>
+                        {{ form.contact_form_email.errors }}
                     </div>
                 </div>
             </div>

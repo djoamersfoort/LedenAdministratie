@@ -121,6 +121,10 @@ OAUTH2_PROVIDER = {
 }
 SMOELENBOEK_API_ALLOWED_CLIENTS = []
 
+# reCAPTCHA v3 keys for the contact and sign-up forms, required if DEBUG is off
+RECAPTCHA_SITE_KEY = ''
+RECAPTCHA_SECRET_KEY = ''
+
 LOGIN_URL = 'two_factor:login'
 LOGIN_REDIRECT_URL = '/logged_in/'
 

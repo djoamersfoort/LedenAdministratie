@@ -1,0 +1,24 @@
+<html>
+
+Beste ouder/verzorger,<br>
+<br>
+Bedankt voor de aanmelding van {{ member.first_name }} bij DJO Amersfoort! We hebben deze goed ontvangen.<br>
+Zodra we de aanmelding hebben verwerkt, ontvangt u een welkomstmail met meer informatie.<br>
+<br>
+<b>Lidmaatschap</b><br>
+Soort: {{ member.get_types_display }}, {{ member.get_days_display }}<br>
+{% for line in lines %}
+{{ line.description }}: € {{ line.line_total|floatformat:2 }}<br>
+{% endfor %}
+<b>Totaal: € {{ price|floatformat:2 }}</b><br>
+<br>
+{% if price %}
+U hoeft nu nog niets te betalen, u ontvangt hiervoor een factuur.<br>
+{% endif %}
+{% include 'public/price_notice.html' %}
+Klopt er iets niet, of heeft u deze aanmelding niet gedaan? Mail ons dan via <a href="mailto:info@djoamersfoort.nl">info@djoamersfoort.nl</a>.<br>
+<br>
+Met vriendelijke groeten,<br>
+<a href="https://www.djoamersfoort.nl">DJO Amersfoort</a><br>
+<br>
+</html>

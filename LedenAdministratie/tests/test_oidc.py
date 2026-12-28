@@ -21,7 +21,6 @@ class DJOOAuth2ValidatorTests(TestCase):
             first_name="Alice",
             last_name="Tester",
             gebdat=date(2004, 3, 10),
-            geslacht="v",
             email_address="alice@example.com",
             straat="Straat 2",
             postcode="2345 CD",

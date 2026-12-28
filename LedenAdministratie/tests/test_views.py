@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.exceptions import PermissionDenied
+from django.template.loader import render_to_string
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
@@ -70,7 +71,6 @@ class ViewTestCase(TestCase):
             first_name="View",
             last_name="Tester",
             gebdat=date(2005, 1, 1),
-            geslacht="m",
             email_address="viewtester@example.com",
             straat="Straat 1",
             postcode="1234 AB",
@@ -83,6 +83,20 @@ class ViewTestCase(TestCase):
 
 @override_settings(PASSWORD_HASHERS=FAST_HASHERS)
 class ViewTests(ViewTestCase):
+    def test_triage_navigation_requires_view_member_permission(self):
+        request = self.factory.get("/")
+        request.user = self.member.user
+
+        content = render_to_string("base.html", request=request)
+        self.assertNotIn("Aanmeldingen", content)
+
+        permission = Permission.objects.get(codename="view_member")
+        self.member.user.user_permissions.add(permission)
+        request.user = User.objects.get(pk=self.member.user.pk)
+
+        content = render_to_string("base.html", request=request)
+        self.assertIn("Aanmeldingen", content)
+
     def test_member_update_ignores_email_change_from_non_superuser(self):
         perm = Permission.objects.get(codename="change_member")
         self.member.user.user_permissions.add(perm)

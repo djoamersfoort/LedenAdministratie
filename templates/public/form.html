@@ -1,0 +1,31 @@
+{% extends 'public/base.html' %}
+{% load static %}
+
+{% block content %}
+{% block heading %}{% endblock %}
+
+<div class="columns">
+    <form method="post" action="{{ request.path }}"{% if recaptcha_site_key %} data-recaptcha-key="{{ recaptcha_site_key }}" data-recaptcha-action="{{ form.recaptcha_action }}"{% endif %}>
+        {% csrf_token %}
+        {{ form.recaptcha }}
+        {{ form.non_field_errors }}
+
+        {% block fields %}{% endblock %}
+
+        <label class="consent">{{ form.consent }} <span>{{ form.consent.label }} <span class="required">*</span></span></label>
+        {{ form.consent.errors }}
+
+        <button type="submit">{% block submit %}{% endblock %}</button>
+    </form>
+
+    <aside>
+        {% block aside %}{% endblock %}
+    </aside>
+</div>
+
+{% if recaptcha_site_key %}
+<script src="https://www.google.com/recaptcha/api.js?render={{ recaptcha_site_key|urlencode }}" async></script>
+<script src="{% static 'js/recaptcha.js' %}"></script>
+{% endif %}
+{% block scripts %}{% endblock %}
+{% endblock %}

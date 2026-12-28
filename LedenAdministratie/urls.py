@@ -17,6 +17,7 @@ Including another URLconf
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import path, include
+from django.views.generic import TemplateView
 from oauth2_provider import urls as oauth2_urls
 from two_factor.admin import AdminSiteOTPRequired
 from two_factor.urls import urlpatterns as tf_urls
@@ -142,6 +143,19 @@ urlpatterns = [
     ),
     path("email/send/", views.EmailSendView.as_view(), name="email_send"),
     path("email/log/", views.EmailLogView.as_view(), name="email_log"),
+    path("contact/", views.ContactView.as_view(), name="contact"),
+    path(
+        "contact/verzonden/",
+        TemplateView.as_view(template_name="public/contact_sent.html"),
+        name="contact_sent",
+    ),
+    path("aanmelden/", views.SignupView.as_view(), name="signup"),
+    path(
+        "aanmelden/verzonden/",
+        TemplateView.as_view(template_name="public/signup_sent.html"),
+        name="signup_sent",
+    ),
+    path("triage/", views.TriageView.as_view(), name="triage"),
     path("settings/", views.SettingsView.as_view(), name="settings"),
     path("api/v1/smoelenboek/", api.ApiV1Smoelenboek.as_view()),
     path(

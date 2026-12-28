@@ -4,7 +4,6 @@ import hmac
 import aiofiles
 import filetype
 from django.conf import settings
-from django.db.models import Q
 from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
 from django.utils import timezone
 from django.views import View
@@ -19,11 +18,7 @@ class ApiV1Smoelenboek(AllowListedClientCredentialsMixin):
     def get(self, request, *args, **kwargs):
         large = request.GET.get("large", "0")
         members = (
-            Member.objects.filter(
-                Q(afmeld_datum__gt=timezone.now()) | Q(afmeld_datum=None)
-            )
-            .order_by("first_name")
-            .defer("foto", "thumbnail")
+            Member.objects.active().order_by("first_name").defer("foto", "thumbnail")
         )
 
         response = []
@@ -76,7 +71,7 @@ class ApiV1SmoelenboekUser(AllowListedClientCredentialsMixin):
         large = request.GET.get("large", "0")
         userid = self.kwargs["pk"]
         try:
-            member = Member.objects.get(pk=userid)
+            member = Member.objects.get(pk=userid, pending=False)
         except Member.DoesNotExist:
             return HttpResponse(status=404)
 

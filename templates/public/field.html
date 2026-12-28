@@ -1,0 +1,14 @@
+{% if field.use_fieldset %}
+<fieldset>
+    <legend>{{ field.label }}{% if field.field.required %} <span class="required">*</span>{% endif %}</legend>
+    {% if field.help_text %}<p class="help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+    {{ field }}
+    {{ field.errors }}
+</fieldset>
+{% else %}
+<div>
+    <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="required">*</span>{% endif %}</label>
+    {{ field }}
+    {{ field.errors }}
+</div>
+{% endif %}

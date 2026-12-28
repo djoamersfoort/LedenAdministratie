@@ -12,7 +12,7 @@ class Command(BaseCommand):
         cards_to_delete: list[Stripcard] = []
         expired_members: dict[int, tuple[Member, date]] = {}
         # Sync stripcard 'used' column with aanmelden app
-        for stripcard in Stripcard.objects.all():
+        for stripcard in Stripcard.objects.filter(member__pending=False):
             if timezone.now().date() > stripcard.expiration_date:
                 # This card has expired -> delete
                 cards_to_delete.append(stripcard)

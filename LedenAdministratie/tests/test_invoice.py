@@ -35,7 +35,6 @@ class InvoiceToolTests(TestCase):
             "first_name": "Test",
             "last_name": "Lid",
             "gebdat": date(2005, 1, 1),
-            "geslacht": "m",
             "email_address": "test@example.com",
             "straat": "Straat 1",
             "postcode": "1234 AB",
@@ -107,9 +106,53 @@ class InvoiceToolTests(TestCase):
         )
         self.assertEqual(len(defaults), 2)
         self.assertEqual(defaults[0]["amount"], Decimal("120.00"))
-        # month 5 means -(5 - 1) = -4 months correction
-        self.assertEqual(defaults[1]["count"], -4)
+        # May already started, so only June and later are charged
+        self.assertEqual(defaults[1]["count"], -5)
         self.assertEqual(defaults[1]["amount"], Decimal("10.00"))
+
+    def test_get_defaults_two_days_march(self):
+        member = self.create_member(aanmeld_datum=date(date.today().year, 5, 10))
+        defaults = InvoiceTool.get_defaults_for_invoice_type(
+            InvoiceType.TWO_DAYS_MARCH, member=member
+        )
+        lines = [InvoiceLine(**line) for line in defaults]
+        # 120 - 5 x 10, and half of that as surcharge
+        self.assertEqual(
+            [line.line_total for line in lines],
+            [Decimal("120.00"), Decimal("-50.00"), Decimal("35.00")],
+        )
+
+    def test_leap_day_is_before_march(self):
+        for days, before, after in (
+            (1, InvoiceType.STANDARD, InvoiceType.MARCH),
+            (2, InvoiceType.TWO_DAYS, InvoiceType.TWO_DAYS_MARCH),
+        ):
+            member = self.create_member(
+                email_address=f"leap{days}@example.com",
+                aanmeld_datum=date(2028, 2, 29),
+                days=days,
+            )
+            member.types.add(self.type_member)
+            with patch("LedenAdministratie.invoice.date", wraps=date) as mock_date:
+                mock_date.today.return_value = date(2028, 6, 1)
+                self.assertIn(member, InvoiceTool.get_members_invoice_type(before))
+                self.assertNotIn(member, InvoiceTool.get_members_invoice_type(after))
+
+    def test_two_day_members_are_split_by_start_date(self):
+        year = date.today().year
+        members = []
+        for index, start in enumerate((date(year, 2, 28), date(year, 3, 1))):
+            member = self.create_member(
+                email_address=f"days{index}@example.com", aanmeld_datum=start, days=2
+            )
+            member.types.add(self.type_member)
+            members.append(member)
+        for invoice_type, member in zip(
+            (InvoiceType.TWO_DAYS, InvoiceType.TWO_DAYS_MARCH), members
+        ):
+            self.assertEqual(
+                list(InvoiceTool.get_members_invoice_type(invoice_type)), [member]
+            )
 
     def test_get_defaults_stripcard(self):
         defaults = InvoiceTool.get_defaults_for_invoice_type(InvoiceType.STRIPCARD)
