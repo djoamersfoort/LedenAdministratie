@@ -66,11 +66,13 @@
                             </a>
                         </li>
 
-                        <li class="nav-item">
-                            <a {% if filter_slug == 'triage' %} class="nav-link active" {% else %} class="nav-link" {% endif %} href="{% url 'triage' %}">
-                                <span data-feather="user-check"></span>Aanmeldingen
-                            </a>
-                        </li>
+                        {% if perms.LedenAdministratie.view_member %}
+                            <li class="nav-item">
+                                <a {% if filter_slug == 'triage' %} class="nav-link active" {% else %} class="nav-link" {% endif %} href="{% url 'triage' %}">
+                                    <span data-feather="user-check"></span>Aanmeldingen
+                                </a>
+                            </li>
+                        {% endif %}
 
                         {% if perms.LedenAdministratie.change_member %}
                             <li class="nav-item">
