@@ -24,7 +24,9 @@
 </div>
 
 {% include 'public/field.html' with field=form.membership %}
-{% include 'public/field.html' with field=form.days %}
+<div id="days-field">
+    {% include 'public/field.html' with field=form.days %}
+</div>
 
 <div class="price" aria-live="polite">
     <p data-price="">Kies een lidmaatschap en het aantal dagen om de prijs te zien.</p>
