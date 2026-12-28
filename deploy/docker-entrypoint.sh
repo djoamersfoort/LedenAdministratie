@@ -21,7 +21,10 @@ nginx -e /dev/stderr
 sh /jobs.sh &
 
 # Start django-mailer queue processor
-(while true; do python manage.py runmailer; done) &
+(
+  cd /tmp || exit
+  while true; do python /srv/manage.py runmailer; done
+) &
 
 # Start Gunicorn processes
 echo "Starting Gunicorn."
