@@ -49,6 +49,51 @@ class OAuthTokenTests(TestCase):
 
 
 class OAuthAuthorizationTests(TestCase):
+    def test_authorization_for_user_without_required_role_is_allowed(self):
+        user = User.objects.create_user(username="regular_user", password="password")
+        role = MemberType.objects.create(slug="member", display_name="Lid")
+        member = Member.objects.create(
+            user=user,
+            first_name="Regular",
+            last_name="User",
+            gebdat="2000-01-01",
+            email_address="regular@example.com",
+            straat="Straat 1",
+            postcode="1234 AB",
+            woonplaats="Amersfoort",
+            telnr_ouders="0611112222",
+            email_ouders="parents@example.com",
+            aanmeld_datum="2020-01-01",
+        )
+        member.types.add(role)
+        Setting.objects.create(name="oauth_2fa_required_roles", value="board")
+        application = Application.objects.create(
+            name="Regular Client",
+            client_id="regular_client",
+            client_secret="regular_client_secret",
+            client_type=Application.CLIENT_CONFIDENTIAL,
+            authorization_grant_type=Application.GRANT_AUTHORIZATION_CODE,
+            redirect_uris="https://client.example/callback",
+            user=user,
+        )
+        authorization_url = (
+            reverse("oauth2_provider:authorize")
+            + "?"
+            + urlencode(
+                {
+                    "client_id": application.client_id,
+                    "response_type": "code",
+                    "redirect_uri": "https://client.example/callback",
+                }
+            )
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(authorization_url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.wsgi_request.user.is_verified())
+
     def test_device_authorization_for_configured_role_requires_two_factor_setup(self):
         user = User.objects.create_user(
             username="device_role_user", password="password"
@@ -168,6 +213,22 @@ class OAuthAuthorizationTests(TestCase):
     def test_authorization_requires_two_factor_login_before_consent(self):
         user = User.objects.create_user(username="sso_user", password="password")
         device = TOTPDevice.objects.create(user=user, name="default", confirmed=True)
+        role = MemberType.objects.create(slug="board", display_name="Bestuur")
+        member = Member.objects.create(
+            user=user,
+            first_name="SSO",
+            last_name="User",
+            gebdat="2000-01-01",
+            email_address="sso@example.com",
+            straat="Straat 1",
+            postcode="1234 AB",
+            woonplaats="Amersfoort",
+            telnr_ouders="0611112222",
+            email_ouders="parents@example.com",
+            aanmeld_datum="2020-01-01",
+        )
+        member.types.add(role)
+        Setting.objects.create(name="oauth_2fa_required_roles", value="board")
         application = Application.objects.create(
             name="SSO Client",
             client_id="sso_client",

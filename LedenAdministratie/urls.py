@@ -30,21 +30,14 @@ admin.site.__class__ = AdminSiteOTPRequired
 oauth2_patterns = (
     oauth2_urls.metadata_urlpatterns
     + [
-        (
-            path("authorize/", views.OAuthAuthorizationView.as_view(), name="authorize")
-            if pattern.name == "authorize"
-            else (
-                path(
-                    "device-confirm/<slug:client_id>/<slug:user_code>",
-                    views.OAuthDeviceConfirmView.as_view(),
-                    name="device-confirm",
-                )
-                if pattern.name == "device-confirm"
-                else pattern
-            )
-        )
-        for pattern in oauth2_urls.base_urlpatterns
+        path("authorize/", views.OAuthAuthorizationView.as_view(), name="authorize"),
+        path(
+            "device-confirm/<slug:client_id>/<slug:user_code>",
+            views.OAuthDeviceConfirmView.as_view(),
+            name="device-confirm",
+        ),
     ]
+    + oauth2_urls.base_urlpatterns
     + oauth2_urls.oidc_urlpatterns
 )
 urlpatterns = [

@@ -214,6 +214,23 @@ class DJOOAuth2ValidatorTests(TestCase):
 
         self.assertTrue(result)
 
+    @patch("oauth2_provider.oauth2_validators.OAuth2Validator.validate_refresh_token")
+    def test_validate_refresh_token_allows_user_without_required_role(
+        self, mock_super_validate
+    ):
+        mock_super_validate.return_value = True
+        Setting.objects.create(name="oauth_2fa_required_roles", value="board")
+        request = MagicMock()
+        request.user = self.member.user
+
+        result = self.validator.validate_refresh_token(
+            refresh_token="refresh-token",
+            client=MagicMock(),
+            request=request,
+        )
+
+        self.assertTrue(result)
+
     @patch("oauth2_provider.oauth2_validators.OAuth2Validator.validate_user")
     def test_validate_user_super_fails(self, mock_super_validate):
         mock_super_validate.return_value = False
