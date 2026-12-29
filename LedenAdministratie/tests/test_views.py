@@ -394,6 +394,35 @@ class PermissionViewTests(ViewTestCase):
         setting.refresh_from_db()
         self.assertEqual(setting.value, "100.00")
 
+    def test_settings_view_saves_oauth_two_factor_roles(self):
+        board_type = MemberType.objects.create(slug="board", display_name="Bestuur")
+        self.member.user.user_permissions.add(
+            Permission.objects.get(codename="change_setting")
+        )
+        request = self.factory.post(
+            "/settings/",
+            {
+                "oauth_2fa_required_roles": [self.type_member.slug, board_type.slug],
+                "invoice_amount_year": "200.00",
+                "invoice_amount_year_senior": "215.00",
+                "invoice_amount_day": "6.00",
+                "invoice_amount_month": "14.50",
+                "invoice_amount_sponsor": "150.00",
+                "welcome_pdf_location": "https://example.com/welcome.pdf",
+                "contact_form_email": "",
+            },
+        )
+        request.user = self.member.user
+        request.user.is_verified = lambda: True
+
+        response = SettingsView.as_view()(request)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            Setting.objects.get(name="oauth_2fa_required_roles").value,
+            "member,board",
+        )
+
     def get_stripcard_create_request(self, create_invoice):
         data = {
             "issue_date": "2026-12-26",

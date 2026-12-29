@@ -32,11 +32,16 @@ from django.views.generic.edit import (
 )
 from django.views.generic.list import ListView
 from mailer.models import MessageLog
+from oauth2_provider.views import AuthorizationView
+from oauth2_provider.views.device import DeviceConfirmView
 from two_factor.views.mixins import OTPRequiredMixin
 
 from LedenAdministratie import forms
 from LedenAdministratie.invoice import InvoiceTool, InvoiceType, InvoiceLine
-from LedenAdministratie.mixins import PermissionRequiredMixin
+from LedenAdministratie.mixins import (
+    OAuthTwoFactorRequiredMixin,
+    PermissionRequiredMixin,
+)
 from LedenAdministratie.models import (
     Member,
     MemberType,
@@ -56,6 +61,14 @@ class LoggedInView(LoginRequiredMixin, View):
         ):
             return HttpResponseRedirect(reverse("members"))
         return HttpResponseRedirect(reverse("profile"))
+
+
+class OAuthAuthorizationView(OAuthTwoFactorRequiredMixin, AuthorizationView):
+    pass
+
+
+class OAuthDeviceConfirmView(OAuthTwoFactorRequiredMixin, DeviceConfirmView):
+    pass
 
 
 class Profile(LoginRequiredMixin, UpdateView):
@@ -609,7 +622,11 @@ class SettingsView(OTPRequiredMixin, PermissionRequiredMixin, FormView):
     def get_initial(self):
         initial = super().get_initial()
         for setting in Setting.objects.all():
-            initial[setting.name] = setting.value
+            initial[setting.name] = (
+                setting.value.split(",")
+                if setting.name == "oauth_2fa_required_roles"
+                else setting.value
+            )
         return initial
 
     def form_valid(self, form):
@@ -619,7 +636,10 @@ class SettingsView(OTPRequiredMixin, PermissionRequiredMixin, FormView):
             except Setting.DoesNotExist:
                 setting = Setting()
                 setting.name = field
-            setting.value = form.cleaned_data[field]
+            value = form.cleaned_data[field]
+            setting.value = (
+                ",".join(value) if field == "oauth_2fa_required_roles" else value
+            )
             setting.save()
         return super().form_valid(form)
 
