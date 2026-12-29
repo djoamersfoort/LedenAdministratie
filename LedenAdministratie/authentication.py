@@ -1,6 +1,24 @@
 from django.contrib.auth.backends import ModelBackend
 
 from LedenAdministratie.models import Member
+from LedenAdministratie.utils import Utils
+
+
+def user_requires_oauth_two_factor(user):
+    required_roles = {
+        role.strip()
+        for role in Utils.get_setting("oauth_2fa_required_roles").split(",")
+        if role.strip()
+    }
+    if not required_roles:
+        return False
+
+    try:
+        member = user.member
+    except Member.DoesNotExist:
+        return False
+
+    return member.types.filter(slug__in=required_roles).exists()
 
 
 def is_user_active(user):

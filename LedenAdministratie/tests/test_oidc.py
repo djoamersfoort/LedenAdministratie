@@ -4,8 +4,9 @@ from unittest.mock import MagicMock, patch
 from django.contrib.auth import authenticate, get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django_otp.plugins.otp_totp.models import TOTPDevice
 
-from LedenAdministratie.models import Member, MemberType, Stripcard
+from LedenAdministratie.models import Member, MemberType, Setting, Stripcard
 from LedenAdministratie.oidc import DJOOAuth2Validator
 
 User = get_user_model()
@@ -177,6 +178,41 @@ class DJOOAuth2ValidatorTests(TestCase):
 
         self.assertFalse(result)
         self.assertFalse(User.objects.get(pk=self.member.user.pk).is_active)
+
+    @patch("oauth2_provider.oauth2_validators.OAuth2Validator.validate_refresh_token")
+    def test_validate_refresh_token_rejects_required_role_without_two_factor_device(
+        self, mock_super_validate
+    ):
+        mock_super_validate.return_value = True
+        Setting.objects.create(name="oauth_2fa_required_roles", value="member")
+        request = MagicMock()
+        request.user = self.member.user
+
+        result = self.validator.validate_refresh_token(
+            refresh_token="refresh-token",
+            client=MagicMock(),
+            request=request,
+        )
+
+        self.assertFalse(result)
+
+    @patch("oauth2_provider.oauth2_validators.OAuth2Validator.validate_refresh_token")
+    def test_validate_refresh_token_allows_required_role_with_two_factor_device(
+        self, mock_super_validate
+    ):
+        mock_super_validate.return_value = True
+        Setting.objects.create(name="oauth_2fa_required_roles", value="member")
+        TOTPDevice.objects.create(user=self.member.user, name="default", confirmed=True)
+        request = MagicMock()
+        request.user = self.member.user
+
+        result = self.validator.validate_refresh_token(
+            refresh_token="refresh-token",
+            client=MagicMock(),
+            request=request,
+        )
+
+        self.assertTrue(result)
 
     @patch("oauth2_provider.oauth2_validators.OAuth2Validator.validate_user")
     def test_validate_user_super_fails(self, mock_super_validate):

@@ -7,9 +7,10 @@ from django.views import View
 from oauth2_provider.views import ClientProtectedResourceView
 from two_factor.utils import default_device
 
-from LedenAdministratie.authentication import is_user_active
-from LedenAdministratie.models import Member
-from LedenAdministratie.utils import Utils
+from LedenAdministratie.authentication import (
+    is_user_active,
+    user_requires_oauth_two_factor,
+)
 
 
 class PermissionRequiredMixin(UserPassesTestMixin):
@@ -56,25 +57,15 @@ class AllowListedClientCredentialsMixin(ClientProtectedResourceView):
 
 class OAuthTwoFactorRequiredMixin(View):
     def dispatch(self, request, *args, **kwargs):
-        required_roles = {
-            role.strip()
-            for role in Utils.get_setting("oauth_2fa_required_roles").split(",")
-            if role.strip()
-        }
-        if request.user.is_authenticated and required_roles:
-            try:
-                member = request.user.member
-            except Member.DoesNotExist:
-                member = None
-            if (
-                member
-                and member.types.filter(slug__in=required_roles).exists()
-                and not request.user.is_verified()
-            ):
-                view_name = (
-                    "two_factor:login"
-                    if default_device(request.user)
-                    else "two_factor:setup"
-                )
-                return redirect_to_login(request.get_full_path(), reverse(view_name))
+        if (
+            request.user.is_authenticated
+            and user_requires_oauth_two_factor(request.user)
+            and not request.user.is_verified()
+        ):
+            view_name = (
+                "two_factor:login"
+                if default_device(request.user)
+                else "two_factor:setup"
+            )
+            return redirect_to_login(request.get_full_path(), reverse(view_name))
         return super().dispatch(request, *args, **kwargs)

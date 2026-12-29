@@ -1,6 +1,10 @@
 from oauth2_provider.oauth2_validators import OAuth2Validator
+from two_factor.utils import default_device
 
-from LedenAdministratie.authentication import is_user_active
+from LedenAdministratie.authentication import (
+    is_user_active,
+    user_requires_oauth_two_factor,
+)
 
 
 # pylint: disable=abstract-method
@@ -64,4 +68,11 @@ class DJOOAuth2Validator(OAuth2Validator):
             refresh_token, client, request, *args, **kwargs
         ):
             return False
-        return request.user is None or is_user_active(request.user)
+        if request.user is None:
+            return True
+        if not is_user_active(request.user):
+            return False
+        return not (
+            user_requires_oauth_two_factor(request.user)
+            and not default_device(request.user)
+        )
