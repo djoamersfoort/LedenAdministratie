@@ -1,5 +1,5 @@
 import base64
-from urllib.parse import urlencode, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
 from django.contrib.auth import SESSION_KEY, get_user_model
 from django.test import TestCase
@@ -7,6 +7,8 @@ from django.urls import reverse
 from django_otp.oath import totp
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from oauth2_provider.models import get_access_token_model, get_application_model
+
+from LedenAdministratie.models import Member, MemberType, Setting
 
 User = get_user_model()
 Application = get_application_model()
@@ -47,6 +49,122 @@ class OAuthTokenTests(TestCase):
 
 
 class OAuthAuthorizationTests(TestCase):
+    def test_device_authorization_for_configured_role_requires_two_factor_setup(self):
+        user = User.objects.create_user(
+            username="device_role_user", password="password"
+        )
+        role = MemberType.objects.create(slug="board", display_name="Bestuur")
+        member = Member.objects.create(
+            user=user,
+            first_name="Device",
+            last_name="Role User",
+            gebdat="2000-01-01",
+            email_address="device-role@example.com",
+            straat="Straat 1",
+            postcode="1234 AB",
+            woonplaats="Amersfoort",
+            telnr_ouders="0611112222",
+            email_ouders="parents@example.com",
+            aanmeld_datum="2020-01-01",
+        )
+        member.types.add(role)
+        Setting.objects.create(name="oauth_2fa_required_roles", value="board")
+        device_authorization_url = reverse(
+            "oauth2_provider:device-confirm",
+            kwargs={"client_id": "client", "user_code": "user-code"},
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(device_authorization_url)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(urlparse(response.url).path, reverse("two_factor:setup"))
+        self.assertEqual(
+            parse_qs(urlparse(response.url).query)["next"], [device_authorization_url]
+        )
+
+    def test_authorization_for_configured_role_with_device_requires_two_factor_login(
+        self,
+    ):
+        user = User.objects.create_user(
+            username="role_device_user", password="password"
+        )
+        role = MemberType.objects.create(slug="board", display_name="Bestuur")
+        member = Member.objects.create(
+            user=user,
+            first_name="Role",
+            last_name="Device User",
+            gebdat="2000-01-01",
+            email_address="role-device@example.com",
+            straat="Straat 1",
+            postcode="1234 AB",
+            woonplaats="Amersfoort",
+            telnr_ouders="0611112222",
+            email_ouders="parents@example.com",
+            aanmeld_datum="2020-01-01",
+        )
+        member.types.add(role)
+        Setting.objects.create(name="oauth_2fa_required_roles", value="board")
+        TOTPDevice.objects.create(user=user, name="default", confirmed=True)
+        authorization_url = reverse("oauth2_provider:authorize") + "?client_id=client"
+        self.client.force_login(user)
+
+        response = self.client.get(authorization_url)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(urlparse(response.url).path, reverse("two_factor:login"))
+        self.assertEqual(
+            parse_qs(urlparse(response.url).query)["next"], [authorization_url]
+        )
+
+    def test_authorization_for_configured_role_requires_two_factor_setup(self):
+        user = User.objects.create_user(username="role_user", password="password")
+        role = MemberType.objects.create(slug="board", display_name="Bestuur")
+        member = Member.objects.create(
+            user=user,
+            first_name="Role",
+            last_name="User",
+            gebdat="2000-01-01",
+            email_address="role@example.com",
+            straat="Straat 1",
+            postcode="1234 AB",
+            woonplaats="Amersfoort",
+            telnr_ouders="0611112222",
+            email_ouders="parents@example.com",
+            aanmeld_datum="2020-01-01",
+        )
+        member.types.add(role)
+        Setting.objects.create(name="oauth_2fa_required_roles", value="board")
+        application = Application.objects.create(
+            name="Role Client",
+            client_id="role_client",
+            client_secret="role_client_secret",
+            client_type=Application.CLIENT_CONFIDENTIAL,
+            authorization_grant_type=Application.GRANT_AUTHORIZATION_CODE,
+            redirect_uris="https://client.example/callback",
+            user=user,
+        )
+        authorization_url = (
+            reverse("oauth2_provider:authorize")
+            + "?"
+            + urlencode(
+                {
+                    "client_id": application.client_id,
+                    "response_type": "code",
+                    "redirect_uri": "https://client.example/callback",
+                }
+            )
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(authorization_url)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(urlparse(response.url).path, reverse("two_factor:setup"))
+        self.assertEqual(
+            parse_qs(urlparse(response.url).query)["next"], [authorization_url]
+        )
+
     def test_authorization_requires_two_factor_login_before_consent(self):
         user = User.objects.create_user(username="sso_user", password="password")
         device = TOTPDevice.objects.create(user=user, name="default", confirmed=True)

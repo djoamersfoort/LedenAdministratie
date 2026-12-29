@@ -55,6 +55,17 @@
         </div>
     </div>
 
+    <div class="col-lg-10 col-md-12">
+        <div class="card">
+            <div class="card-body">
+                <div class="card-header text-white bg-secondary">OAuth2 instellingen</div>
+                <label for="id_oauth_2fa_required_roles">{{ form.oauth_2fa_required_roles.label }}</label>
+                {{ form.oauth_2fa_required_roles }}
+                {{ form.oauth_2fa_required_roles.errors }}
+            </div>
+        </div>
+    </div>
+
     <button type="submit" class="btn btn-success my-5">Opslaan</button>
     <button onclick="javascript:history.go(-1)" type="button" class="btn btn-secondary my-5">Annuleren</button>
 

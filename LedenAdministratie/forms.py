@@ -130,6 +130,12 @@ class EmailSendForm(forms.Form):
 
 
 class SettingsForm(forms.Form):
+    oauth_2fa_required_roles = forms.MultipleChoiceField(
+        choices=(),
+        required=False,
+        label="Rollen waarvoor 2FA verplicht is bij OAuth2",
+        widget=forms.CheckboxSelectMultiple,
+    )
     invoice_amount_year = forms.DecimalField(
         max_digits=7,
         decimal_places=2,
@@ -177,6 +183,12 @@ class SettingsForm(forms.Form):
         label="Ontvanger van contactberichten en nieuwe aanmeldingen",
         help_text=f"Indien leeg: {settings.EMAIL_SENDER}",
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["oauth_2fa_required_roles"].choices = (
+            MemberType.objects.values_list("slug", "display_name")
+        )
 
 
 class PublicForm(forms.Form):
